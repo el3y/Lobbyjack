@@ -209,6 +209,9 @@ static void build_online(void)
             char service[24], version[20], have[16], ids[24], name[72], key[16];
             int fits = js_int(g, "fits"), other = js_int(g, "other");
 
+            if (js_int(g, "hidden"))
+                continue; /* the player took this one out of the menu */
+
             if (js_int(g, "here") == pass)
                 continue;
 

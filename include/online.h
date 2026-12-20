@@ -21,6 +21,7 @@ extern int (*ol_open_game)(char id[10]);
 extern const char *ol_note; /* the game it's on for */
 extern int ol_klog;         /* the port nexHEN shows the console's log on */
 extern const char *ol_crash; /* what that log said when a game was stopped */
+extern const char *ol_hidden; /* title IDs or names the player has taken out of the menu */
 int ol_blocked(const char *line);
 void *ol_klog_thread(void *quit); /* copies crash lines from nexHEN's kernel log into our log */ /* the system call a game was stopped for, or -1 */
 extern int ol_second;       /* a second, in ms, shorter in the tests */

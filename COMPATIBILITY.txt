@@ -40,3 +40,18 @@ Big, slow-loading games catch cleanly. Very fast-loading games fight the widen
 timing. If you hit a crash right after "online", grab the LANParty.log lines
 "[allow] caught ..." and "[allow] freeze ..." — the gap between them shows how
 close the race was.
+
+Hiding games you don't want in the menu
+---------------------------------------
+Make a file /data/LANParty/hidden.txt and put one title ID or game name on each
+line. Those games drop out of the XeMoNet/online list, so you can't pick them by
+accident and Lobbyjack never arms XeMoNet for them (no pick = no crash). The game
+itself still works normally from the home screen; it just won't go online here.
+
+  # one per line — a title ID or a name. '#' starts a comment.
+  CUSA08196          # Active Soccer 2 DX — crashes, hidden for now
+  GTA V              # a name hides every matching row
+
+Edits take effect the next time the menu refreshes — no reinstall, no restart.
+Delete a line (or the whole file) to bring a game straight back when you want to
+re-test it.

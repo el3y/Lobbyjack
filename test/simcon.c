@@ -112,6 +112,7 @@ int main(int c, char **v)
     if (getenv("RM_FILE")) rm_playtendoh = getenv("RM_FILE");
     if (getenv("FR_TEST")) { router_test_port = atoi(getenv("FR_TEST")); fr_port = atoi(getenv("FR_PORT")); }
     if (getenv("PX_PORT")) { px_port = atoi(getenv("PX_PORT")); px_loader_port = atoi(getenv("PX_LOADER")); px_files[0] = getenv("PX_FILE"); px_pid_file = getenv("PX_PID"); px_open_game = px_game; px_tick_ms = 100; px_grace_s = 2; pthread_t pw; pthread_create(&pw, 0, px_watch, (void *)(uintptr_t)&quit); }
+    if (getenv("OL_HIDDEN")) ol_hidden = getenv("OL_HIDDEN");
     if (getenv("OL_APPS")) { sim_apps[0] = getenv("OL_APPS"); ol_apps = sim_apps; ol_places[0] = getenv("OL_PLUGIN"); ol_places[1] = NULL; ol_home = getenv("OL_HOME"); ol_open_game = ol_game; ol_note = getenv("OL_NOTE"); ol_second = 20; ol_resume(); }
     lp_home_ip = inet_addr("192.168.1.50");
     fr_start(htonl(INADDR_LOOPBACK));

@@ -174,6 +174,56 @@ static char last_id[10];
 static int last_state, last_call, turn;
 int ol_klog = 3232;
 const char *ol_crash = "/data/LANParty/xemonet-crash.txt";
+const char *ol_hidden = "/data/LANParty/hidden.txt"; /* title IDs or names the player has taken out of the menu */
+
+/* Does "haystack" contain "needle", ignoring case? */
+static int ci_has(const char *hay, const char *needle)
+{
+    size_t nl = strlen(needle);
+
+    if (!nl)
+        return 0;
+
+    for (; *hay; hay++)
+        if (!strncasecmp(hay, needle, nl))
+            return 1;
+
+    return 0;
+}
+
+/* The player's own hide list: one title ID or game name per line, '#' starts a comment.
+ * A game is hidden if any line matches one of its title IDs or its name. Re-read every
+ * time the menu is built, so edits take effect without a restart. */
+static int is_hidden(int i)
+{
+    FILE *f = fopen(ol_hidden, "r");
+    char line[128];
+    int hide = 0;
+
+    if (!f)
+        return 0;
+
+    while (!hide && fgets(line, sizeof line, f))
+    {
+        char *s = line, *e;
+
+        while (*s == ' ' || *s == '\t')
+            s++;
+
+        if ((e = strchr(s, '#')))
+            *e = 0;
+
+        for (e = s + strlen(s); e > s && (e[-1] == '\n' || e[-1] == '\r' || e[-1] == ' ' || e[-1] == '\t'); )
+            *--e = 0;
+
+        if (*s && (strstr(games[i].ids, s) || ci_has(games[i].name, s)))
+            hide = 1;
+    }
+
+    fclose(f);
+
+    return hide;
+}
 
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 static struct { char id[10], version[12]; int other; } have[COUNT]; /* other: a region that isn't on the list */
@@ -416,9 +466,9 @@ size_t ol_json(char *out, size_t size)
     n = (size_t)snprintf(out, size, "{\"plugin\":%d,\"plugins\":{\"XeMoNet\":%d},\"last\":\"%s\",\"state\":%d,\"call\":%d,\"games\":[", xhere, xhere, last, last_state, last_call);
 
     for (int i = 0; i < COUNT && n < size; i++)
-        n += (size_t)snprintf(out + n, size - n, "%s{\"i\":%d,\"name\":\"%s\",\"service\":\"%s\",\"ids\":\"%s\",\"version\":\"%s\",\"here\":%d,\"have\":\"%s\",\"fits\":%d,\"other\":%d}",
+        n += (size_t)snprintf(out + n, size - n, "%s{\"i\":%d,\"name\":\"%s\",\"service\":\"%s\",\"ids\":\"%s\",\"version\":\"%s\",\"here\":%d,\"have\":\"%s\",\"fits\":%d,\"other\":%d,\"hidden\":%d}",
                               i ? "," : "", i, games[i].name, games[i].service, games[i].ids, games[i].versions, have[i].id[0] != 0, have[i].version,
-                              have[i].id[0] && (!have[i].version[0] || fits(have[i].version, games[i].versions)), have[i].other);
+                              have[i].id[0] && (!have[i].version[0] || fits(have[i].version, games[i].versions)), have[i].other, is_hidden(i));
 
     if (n < size)
         n += (size_t)snprintf(out + n, size - n, "]}");
