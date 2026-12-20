@@ -43,15 +43,16 @@ static uint64_t look_held; /* just changed here, so don't go back to what the pa
 
 static const char *const tabs[TABS] = {"Games", "PSXNet", "XeMoNet", "Emulators", "Recomp", "LAN rooms", "Game list", "Friends", "Settings", "Thanks"};
 
-static const char *subs[2][5] = {{"Ghosts", "Advanced Warfare", "Quake III", "More online", "Setup"}, {"RetroArch", "Switch", "Xbox 360", "PS3", "Dreamcast"}};
-static const int nsubs[2] = {5, 5};
+static const char *subs[2][6] = {{"Ghosts", "Advanced Warfare", "Los Santos Online", "Quake III", "More online", "Setup"}, {"RetroArch", "Switch", "Xbox 360", "PS3", "Dreamcast", ""}};
+static const int nsubs[2] = {6, 5};
+enum { G_LSO = 2, G_ONLINE = 4, G_SETUP = 5 }; /* GAMES sub-tabs that aren't server-browser games */
 
 /* Only Games and Emulators have a sub-menu row. These keep that test tied to the tab
  * by name, so reordering the tabs can't make a positional index point at the wrong one.
  * sub_row() picks the subs[]/nsubs[] slot: 0 for Games, 1 for Emulators. */
 static int has_subs(void) { return tab == GAMES || tab == EMUS; }
 static int sub_row(void) { return tab == EMUS; }
-static const char *game_ids[3] = {"iw6", "s1", "q3"}, *emu_ids[5] = {"ra", "nx", "x360", "", ""};
+static const char *game_ids[6] = {"iw6", "s1", "", "q3", "", ""}, *emu_ids[5] = {"ra", "nx", "x360", "", ""};
 
 /* ---- pop-ups ---- */
 enum { M_NONE, M_ASK, M_KEYS, M_THEME, M_ICON };
@@ -220,6 +221,9 @@ static void build_online(void)
             if (!strcmp(service, "XeMoNet") != (tab == XEMONET))
                 continue;
 
+            if (!strcmp(service, "Los Santos Online"))
+                continue; /* it has its own tab */
+
             js_text(g, "name", name, sizeof name);
             js_text(g, "version", version, sizeof version);
             js_text(g, "have", have, sizeof have);
@@ -268,7 +272,7 @@ static void build_setup(void)
         {"2. XeMoNet", "Free account", "Sign in with Discord for your own key and XeMo.prx. Put the .prx on a USB stick or in /data/nexHEN/plugins. Never share the key.", 1},
         {"3. EZFN", "Free account", "For Fortnite 7.40, update 2.02. Make the account, then sign in inside the game. No plugin needed.", 2},
         {"4. PSXNet", "Free account", "For GTA VI. Put psxnet.elf in /data/nexHEN/payloads, then follow the site's steps.", 3},
-        {"5. Los Santos Online", "Account", "For GTA V 1.52 or 1.53. From lossantosonline.com: get LSOPlugin.prx (put it on USB or in /data/nexHEN/plugins) and your BlueSphere login key, saved as /data/bluesphere/bluesphere.txt. Then pick GTA V, Los Santos Online. Check if it costs anything first.", 4},
+        {"5. Los Santos Online", "Account", "For GTA V PS4 1.52, 1.53 or 1.57. Use the Los Santos Online PS4 install app: it sets up the plugin and gives you a console link code. Save that code as /data/bluesphere/bluesphere.txt and put the plugin file in /data. Then open the Los Santos Online tab, by Advanced Warfare. Check if it costs anything first.", 4},
         {"6. Nightfall", "Account", "For Minecraft PS4 Edition 1.95. Sign up on its site and follow its setup steps.", 5},
         {"7. RPCN", "Free account", "For PS3 games in PS5SX3. Make the account inside PS5SX3. The site shows which games have players.", 6},
         {"No account needed", "", "Friends rooms, Ghosts, Advanced Warfare, Quake III, RetroArch, Dreamcast and the Recomp games.\n\nUse a new password for every account, and never your PSN one.", 0}};
@@ -279,17 +283,90 @@ static void build_setup(void)
     snprintf(foot, sizeof foot, "Scan a code with your phone's camera to open the site. Do each one once.");
 }
 
+static void build_lso(void)
+{
+    const char *l = strcmp(net_list_id, "o:") ? "" : net_list;
+    int count = 0;
+
+    busy_list = !l[0];
+
+    if (busy_list)
+    {
+        snprintf(foot, sizeof foot, "Looking");
+        return;
+    }
+
+    struct row *r = info("Los Santos Online", "GTA V online, powered by BlueSphere", I_GLOBE, "");
+
+    snprintf(r->detail, sizeof r->detail,
+             "GTA V PS4 Edition, firmware 1.52, 1.53 or 1.57.\n\n"
+             "1. Open the Los Santos Online PS4 install app. It sets up the plugin and gives you a console link code.\n"
+             "2. Save that code on the console as /data/bluesphere/bluesphere.txt (just the code, nothing else).\n"
+             "3. Put the Los Santos plugin file in /data.\n"
+             "4. Press X on GTA V below. Lobbyjack loads it into the game and turns XeMoNet off for GTA V so they don't clash.\n\n"
+             "It can take a minute to hook (kstuff), and it's still alpha, so it won't catch every time.");
+    r->qr = 4;
+
+    for (int pass = 0; pass < 2; pass++)
+        for (const char *g = js_first(js_get(l, "games")); g && nrows < ROWS; g = js_next(g))
+        {
+            char service[24], version[20], have[16], ids[24], name[72], key[16];
+            int fits = js_int(g, "fits"), other = js_int(g, "other");
+
+            if (js_int(g, "hidden") || js_int(g, "here") == pass)
+                continue;
+
+            js_text(g, "service", service, sizeof service);
+
+            if (strcmp(service, "Los Santos Online"))
+                continue;
+
+            js_text(g, "name", name, sizeof name);
+            js_text(g, "version", version, sizeof version);
+            js_text(g, "have", have, sizeof have);
+            js_text(g, "ids", ids, sizeof ids);
+            snprintf(key, sizeof key, "o%d", js_int(g, "i"));
+
+            struct row *rr = add(key, name);
+
+            count++;
+            rr->face = 3;
+            rr->icon = -1;
+            rr->dim = pass;
+            snprintf(rr->arg, sizeof rr->arg, "%s", key);
+            snprintf(rr->status, sizeof rr->status, "%s", pass ? "Not installed" : !fits ? "Wrong firmware" : other ? "Other region" : "Ready");
+            rr->warn = !pass && strcmp(rr->status, "Ready");
+            if (have[0])
+                snprintf(rr->right, sizeof rr->right, "You have %s", have);
+            snprintf(rr->tag, sizeof rr->tag, "%s", version);
+            snprintf(rr->detail, sizeof rr->detail, "GTA V online through Los Santos Online.\n\nNeeds firmware %s\n%s%s%s\n\n%s", version, have[0] ? "You have " : "Title ID ", have[0] ? have : ids, other ? ", another region" : "",
+                     pass ? "Not on this console. Install GTA V (PS4 Edition) and Play shows up here."
+                     : "Press X. Lobbyjack loads Los Santos Online into GTA V and turns XeMoNet off for GTA V. Needs your code in /data/bluesphere/bluesphere.txt and the plugin file in /data.");
+
+            if (!pass)
+                act(rr, START, fits && !other ? "Play" : "Play anyway");
+        }
+
+    snprintf(foot, sizeof foot, count ? "GTA V only. Code and plugin come from the Los Santos Online PS4 install app." : "Install GTA V (PS4 Edition) to use Los Santos Online.");
+}
+
 static void build_games(void)
 {
-    if (sub[GAMES] == 4)
+    if (sub[GAMES] == G_SETUP)
     {
         build_setup();
         return;
     }
 
-    if (sub[GAMES] == 3)
+    if (sub[GAMES] == G_ONLINE)
     {
         build_online();
+        return;
+    }
+
+    if (sub[GAMES] == G_LSO)
+    {
+        build_lso();
         return;
     }
 
@@ -968,7 +1045,14 @@ static const char *watched(void)
     id[0] = 0;
 
     if (tab == GAMES)
-        snprintf(id, sizeof id, sub[GAMES] == 4 ? "" : sub[GAMES] == 3 ? "o:" : "s:%s", sub[GAMES] > 2 ? "" : game_ids[sub[GAMES]]);
+    {
+        if (sub[GAMES] == G_SETUP)
+            id[0] = 0;
+        else if (sub[GAMES] == G_ONLINE || sub[GAMES] == G_LSO)
+            snprintf(id, sizeof id, "o:");
+        else
+            snprintf(id, sizeof id, "s:%s", game_ids[sub[GAMES]]);
+    }
     else if (tab == EMUS && emu_ids[sub[EMUS]][0])
         snprintf(id, sizeof id, "r:%s", emu_ids[sub[EMUS]]);
     else if (tab == XEMONET)
@@ -1475,7 +1559,7 @@ static void draw(void)
         if (watched()[0])
             x = hint(x, "", I_TRIANGLE, "Refresh");
 
-        if (tab == GAMES && sub[GAMES] < 3)
+        if (tab == GAMES && game_ids[sub[GAMES]][0])
             hint(x, "", I_SQUARE, show_empty ? "Hide empty" : "Show empty");
     }
 
@@ -1953,7 +2037,7 @@ static void pressed(uint32_t b)
     }
     else if (b & B_TRIANGLE && watched()[0])
         net_watch(watched(), 1);
-    else if (b & B_SQUARE && tab == GAMES && sub[GAMES] < 3)
+    else if (b & B_SQUARE && tab == GAMES && game_ids[sub[GAMES]][0])
     {
         show_empty = !show_empty;
         remember();

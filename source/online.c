@@ -49,7 +49,7 @@ static const struct { const char *name, *ids, *versions, *service; } games[] = {
     {"Gran Turismo Sport", "CUSA02168 CUSA03220", "1.00", "XeMoNet"},
     {"Green Hell", "CUSA26347", "1.14", "XeMoNet"},
     {"GTA V", "CUSA00419 CUSA00411", "1.00 to 1.57", "XeMoNet"},
-    {"GTA V", "CUSA00419 CUSA00411", "1.52 or 1.53", "Los Santos Online"},
+    {"GTA V", "CUSA00419 CUSA00411", "1.52 or 1.53 or 1.57", "Los Santos Online"},
     {"HAJWALA", "CUSA11340", "2.08", "XeMoNet"},
     {"Helldivers", "CUSA02974", "7.04", "XeMoNet"},
     {"Hobo: Tough Life", "CUSA29680", "1.04", "XeMoNet"},
@@ -232,14 +232,32 @@ static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 static struct { char id[10], version[12]; int other; } have[COUNT]; /* other: a region that isn't on the list */
 static time_t looked;
 
-/* Is a version, "01.27", one of those in "1.17 or 1.27"? "1.00 to 1.57" is a range. */
+/* Is a version, "01.27", one of those in "1.17 or 1.27"? "1.00 to 1.57" is a range,
+ * and "1.52 or 1.53 or 1.57" is any number of exact versions. */
 static int fits(const char *version, const char *list)
 {
-    double v = strtod(version, NULL), low = strtod(list, NULL);
-    const char *to = strstr(list, " to "), *other = strstr(list, " or ");
-    double high = to ? strtod(to + 4, NULL) : low, second = other ? strtod(other + 4, NULL) : low;
+    double v = strtod(version, NULL);
+    const char *to = strstr(list, " to ");
 
-    return (v > low - .001 && v < high + .001) || (v > second - .001 && v < second + .001);
+    if (to)
+    {
+        double low = strtod(list, NULL), high = strtod(to + 4, NULL);
+
+        return v > low - .001 && v < high + .001;
+    }
+
+    for (const char *p = list; p; )
+    {
+        double w = strtod(p, NULL);
+        const char *next = strstr(p, " or ");
+
+        if (v > w - .001 && v < w + .001)
+            return 1;
+
+        p = next ? next + 4 : NULL;
+    }
+
+    return 0;
 }
 
 /* Lower case words with one space around each. Apostrophes go, the curly one (E2 80 99) too. */
