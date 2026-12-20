@@ -29,6 +29,7 @@ volatile int lp_widen_hot = 0;
 #include <ps5/kernel.h>
 #include <sched.h>
 #include <signal.h>
+#include <stdio.h>
 #include <sys/stat.h>
 
 void notify(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
@@ -114,6 +115,46 @@ static int freeze_widen(pid_t pid, int *told)
     return r;
 }
 
+/* How long to hold the game so kstuff can get ahead, in ms. Read from a file each launch so it can
+ * be tuned on the console without a rebuild: 0 turns it off, blank/missing uses the default. */
+static int headstart_ms(void)
+{
+    FILE *f = fopen(LP_DIR "/headstart.txt", "r");
+    int ms = 600;
+
+    if (f)
+    {
+        if (fscanf(f, "%d", &ms) != 1)
+            ms = 600;
+        fclose(f);
+    }
+
+    if (ms < 0)
+        ms = 0;
+    if (ms > 8000)
+        ms = 8000;
+
+    return ms;
+}
+
+/* Give kstuff a head start. A fast game reaches the plugin's execute-only reads before kstuff can
+ * service them, and faults (SYSTEM_XO_VIOLATION); slow games load long enough that it keeps up. So
+ * once the game is caught and its syscalls are widened, hold it still for a moment -- kstuff gets its
+ * execute-only handling in place, then the game runs on and the reads are serviced instead of faulting.
+ * Harmless for slow games (they already wait on a loading screen this long). */
+static void kstuff_headstart(pid_t pid, int mine)
+{
+    int ms = headstart_ms();
+
+    if (ms <= 0 || pid <= 0 || mine != turn)
+        return;
+
+    dbg("[allow] holding pid %d for %dms so kstuff can get ahead of the plugin", (int)pid, ms);
+    kill(pid, SIGSTOP);
+    usleep((useconds_t)ms * 1000);
+    kill(pid, SIGCONT);
+}
+
 /* The widen lands only if this thread gets back onto the CPU the instant it un-freezes the
  * game, so the slice the game runs stays tiny. Right after a console restart the system is
  * busy (startup, server scans) and a default-priority thread can wait too long, letting a
@@ -163,6 +204,8 @@ static void *allow_thread(void *arg)
         lp_widen_hot = 1; /* scans back off until the widen lands */
         r = freeze_widen(pid, &told);
         lp_widen_hot = 0;
+
+        kstuff_headstart(pid, mine);
     }
 
     /* the game is remade if it goes on to another program, so keep an eye on it for a while */
@@ -197,6 +240,8 @@ static void *allow_thread(void *arg)
             lp_widen_hot = 1; /* a successor program launched -- pause scans for its widen too */
             r = freeze_widen(pid, &told);
             lp_widen_hot = 0;
+
+            kstuff_headstart(pid, mine);
         }
         else
             pid = 0; /* truly gone -- the loop's pid > 0 test ends it */
