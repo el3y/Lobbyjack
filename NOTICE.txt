@@ -32,14 +32,11 @@ PSXNet
     its room list and starts it. None of its code is in Lobbyjack. If a copy of
     psxnet.elf came with this one, its own licence files are beside it.
 
-ElysiumNet and ploader
-    ElysiumNet is a separate fan-run service with its own app (elysium-ps5.elf)
-    and its own in-game plugin (ElysiumNet.prx, from each player's account).
-    ploader is ps5-plugin-loader by gst3131, licensed GPL-3.0. None of their
-    code is in Lobbyjack, and neither binary is bundled with it: the player
-    downloads elysium-ps5.elf and ploader.elf from ElysiumNet's own Discord.
-    Lobbyjack only starts the ElysiumNet shell through the ELF loader once the
-    player has put those files in place.
+ploader
+    ploader (ps5-plugin-loader) by gst3131, licensed GPL-3.0. None of its code
+    is in Lobbyjack, and it is not bundled with it. Lobbyjack talks to the ELF
+    loader it provides to start its payload. If a copy of ploader.elf came with
+    this one, its own licence files are beside it.
 
 App packaging code (app/native) and the app's display code
     From PS5_RetroArch by Mihawk and the PS5 native app boilerplate by

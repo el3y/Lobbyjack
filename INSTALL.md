@@ -48,7 +48,7 @@ ELF loader on port 9021), so there's nothing else to run first.
 ## 3. First launch
 
 When Lobbyjack opens you'll see its tabs: the server browser, Friends, the
-network tabs (XeMoNet, PSXNet, ElysiumNet), emulator rooms, settings and more.
+network tabs (XeMoNet, PSXNet), emulator rooms, settings and more.
 
 - For **relay LAN rooms**, paste your relay's **connection code** (from whoever
   runs your relay) and create or join a room. Then start your game and use its
@@ -92,15 +92,6 @@ Setup** tab has a QR code for each site that needs an account.
    launches the game. PSXNet itself picks the lobby you land in. (Lobbyjack only
    asks it for the lobby list — it never reads `psxnet.conf` or contacts PSXNet's
    server.)
-
-**ElysiumNet** (separate service + account)
-1. From ElysiumNet's own Discord, download **`elysium-ps5.elf`** and
-   **`ploader.elf`**, and set up your elysiumnet.live account.
-2. Put `elysium-ps5.elf` in one of: `/data/nexHEN/payloads/`,
-   `/data/homebrew/PPSA98510/assets/`, or `/data/OnionHEN/payloads/`.
-3. On the **ElysiumNet** tab, press Start. Matchmaking lives in ElysiumNet's own
-   in-game Guide (hold Mic Mute). *(ElysiumNet support in Lobbyjack is new and
-   still being tested on hardware.)*
 
 ---
 

@@ -274,7 +274,7 @@ static void command(int c, const char *what, const char *body)
     else if (!strcmp(what, "psxnet"))
         wrong = !strcmp(game, "start") ? px_start() : !strcmp(game, "stop") ? px_stop() : px_refresh();
     else if (!strcmp(what, "serviceoff"))
-        wrong = ol_service_off(name); /* manual switch-off for a stuck network (XeMoNet/ElysiumNet) */
+        wrong = ol_service_off(name); /* manual switch-off for a stuck network (XeMoNet) */
     else if (!strcmp(what, "tv"))
         wrong = lp_show_menu ? lp_show_menu() : "Not on this console";
     else if (!strcmp(what, "say"))

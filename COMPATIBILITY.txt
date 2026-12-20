@@ -1,7 +1,7 @@
 Lobbyjack — game compatibility
 ==============================
 What's confirmed, what's known, and where it's still rough. Online play on a
-jailbroken PS5 with no PSN, through XeMoNet / PSXNet / ElysiumNet / LAN relay.
+jailbroken PS5 with no PSN, through XeMoNet / PSXNet / LAN relay.
 
 XeMoNet (PS5, one-click from Lobbyjack)
 ---------------------------------------
@@ -28,15 +28,6 @@ PSXNet (GTA VI, separate private network)
 Put PSXNet's psxnet.elf in /data/nexHEN/payloads. Open lobbies show in Lobbyjack
 (and now in the in-game overlay); PSXNet itself picks the lobby you land in.
 Lobbyjack only asks it for the lobby list over its local adapter (127.0.0.1:19050).
-
-ElysiumNet (PS4 games, mostly)
-------------------------------
-Separate service + account (elysiumnet.live). Lobbyjack starts the shell; built
-but NOT yet hardware-tested. Their supported list (from ElysiumNet, can change):
-  Black Ops 1/2/3, Among Us, Rocket League, Minecraft, CarX,
-  Plants vs. Zombies GW 1 & 2, Rainbow Six Siege, FIFA 16 & 22,
-  Advanced Warfare, Ghosts.
-Note: no GTA V on ElysiumNet — GTA V is a XeMoNet title.
 
 LAN relay + Friends P2P
 -----------------------

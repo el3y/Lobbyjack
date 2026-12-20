@@ -486,7 +486,7 @@ int ol_xemo(const char *which)
     return i >= 0 && i < COUNT && !strcmp(games[i].service, "XeMoNet");
 }
 
-/* true for any game whose network loads a nexHEN plugin (XeMoNet or ElysiumNet): these need
+/* true for any game whose network loads a nexHEN plugin (XeMoNet): these need
  * the system-call limit widened and the plugin watched, the same way. */
 int ol_plugin(const char *which)
 {
@@ -613,7 +613,7 @@ struct klog { int s, n, kept, call; char line[400]; FILE *f; };
 /* Reads what has come in. Only lines about a crash are kept: others may hold something private. */
 static void klog_read(struct klog *k, int keep)
 {
-    static const char *const about[] = {"directly issued a syscall", "exception:", "fault address", "rip:", "signal:", "backtrace", "# Module", "XeMo.prx", "ElysiumNet.prx", NULL};
+    static const char *const about[] = {"directly issued a syscall", "exception:", "fault address", "rip:", "signal:", "backtrace", "# Module", "XeMo.prx", NULL};
     char b[2048];
     ssize_t n;
 
@@ -660,7 +660,7 @@ void *ol_klog_thread(void *arg)
     volatile int *quit = arg;
     /* crash lines only; nothing loose like "fault" that also matches "default" in the shell's own log */
     static const char *const about[] = {"directly issued a syscall", "ILLEGAL_FUNCTION", "exception: 0x",
-                                        "# rip", "backtrace:", "/nexHEN/plugins/", "XeMo.prx", "ElysiumNet.prx", "[Plugins] entry",
+                                        "# rip", "backtrace:", "/nexHEN/plugins/", "XeMo.prx", "[Plugins] entry",
                                         "page fault", "signal:", NULL};
     char line[400], last[400] = "";
     int s = -1, tries = 0, announced = 0, n = 0, kept = 0;
@@ -776,7 +776,7 @@ static void *watch(void *arg)
 
         if (in != 1 && list && !gone && t <= 45 && t % 5 == 0)
         {
-            const char *tag = !strcmp(w.svc, "ElysiumNet") ? "[elysium]" : "[xemonet]";
+            const char *tag = "[xemonet]";
 
             in = al_list(ol_port, list, size) ? -2 : ol_loaded(list, w.prx);
 
@@ -824,7 +824,7 @@ static void *watch(void *arg)
         return NULL;
 
     int r = al_rule(ol_port, w.prx, w.id, 0, why, sizeof why);
-    const char *tag = !strcmp(w.svc, "ElysiumNet") ? "[elysium]" : "[xemonet]";
+    const char *tag = "[xemonet]";
 
     dbg("%s %s %s; plugin off: %s", tag, w.id, state == 6 ? "never opened" : "closed", r ? why : "yes");
 

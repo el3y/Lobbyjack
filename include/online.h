@@ -25,7 +25,7 @@ int ol_blocked(const char *line);
 void *ol_klog_thread(void *quit); /* copies crash lines from nexHEN's kernel log into our log */ /* the system call a game was stopped for, or -1 */
 extern int ol_second;       /* a second, in ms, shorter in the tests */
 int ol_xemo(const char *which);
-int ol_plugin(const char *which); /* XeMoNet or ElysiumNet: needs widening + watching */
+int ol_plugin(const char *which); /* XeMoNet: needs widening + watching */
 int ol_loaded(const char *list, const char *file);
 int ol_clash(const char *list, const char *id, char *name, size_t size);
 const char *ol_prepare(const char *which, char id[10]);
