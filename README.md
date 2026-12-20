@@ -151,6 +151,10 @@ Both are by ItsJokerZz and unchanged. This source code doesn't include them: `ap
 
 Lobbyjack was thought up, directed and tested by **El3y**. It is built on BetterLAN by ItsJokerZz, whose nexHEN, CoD-x and DeadOps it also works with. Thanks to EchoStretch and sleirsgoevy (kstuff), drakmor (ShadowMountPlus), John Törnblom (PS5 payload SDK and elfldr), and everyone listed in the menu's Thanks tab.
 
+## Support
+
+Lobbyjack is free, and always will be. If it's got you back online and you'd like to help keep it going — new games, fixes, and the late nights chasing crashes — you can [buy me a coffee](https://buymeacoffee.com/bhq3uisaoa). There's a scannable code in the menu's Thanks tab too.
+
 ## Licence
 
 GPL-3.0-or-later, like BetterLAN. See [LICENSE](LICENSE). If you share the app, share its source too. Encryption is by [Monocypher](https://monocypher.org).

@@ -942,6 +942,11 @@ static void build_thanks(void)
         {"Loup Vaillant", "Monocypher, which encrypts Lobbyjack rooms"},
         {"Rasmus Andersson", "Inter, the lettering you're reading"}};
 
+    struct row *coffee = info("Support Lobbyjack", "Buy me a coffee", I_GLOBE,
+                              "Lobbyjack is free, and always will be. If it's got you back online and you'd like to help me keep building it -- new games, fixes, late nights chasing crashes -- you can buy me a coffee.\n\nScan the code, or go to buymeacoffee.com/bhq3uisaoa");
+
+    coffee->qr = 7; /* buymeacoffee QR -- index 6 in qrs[] */
+
     for (size_t i = 0; i < sizeof t / sizeof t[0]; i++)
     {
         struct row *r = info(t[i][0], "", -1, t[i][1]);
