@@ -43,13 +43,14 @@ srv = [dict(addr=f'9.9.9.{i}:27016', name=n, map=m, mode=o, players=p, bots=b, m
 over = {'servers?game=iw6': dict(busy=0, total=18, trouble='', waiting='', servers=srv), 'servers?game=q3': dict(busy=0, total=0, trouble="Couldn't reach the server list", waiting='', servers=[]),
         'rooms?which=ra': dict(busy=0, total=2, trouble='', rooms=[dict(name='retro_rob', game='Street Fighter III: 3rd Strike', host='retro_rob', addr='', players=0, max=0, locked=0), dict(name='mvc2 lounge', game='Marvel vs. Capcom 2', host='anna', addr='', players=0, max=0, locked=1)]),
         'rooms?which=nx': dict(busy=0, total=1, trouble='', rooms=[dict(name='Mario Kart 8 chill', game='Mario Kart 8 Deluxe', host='luca', addr='5.5.5.5:24872', players=3, max=8, locked=0)])}
-posts = []; up = [False]
+posts = []; up = [False]; ver = [None]
 class P(http.server.BaseHTTPRequestHandler):
     def log_message(s, *a): pass
     def go(s, m):
         if not up[0]: s.connection.close(); return
         b = s.rfile.read(int(s.headers.get('Content-Length') or 0)); what = s.path[5:]
         if m == 'POST': posts.append((what, {k: v[0] for k, v in parse_qs(b.decode()).items()}))
+        if m == 'GET' and what == 'version' and ver[0] is not None: s.send_response(200); s.send_header('Content-Length', str(len(ver[0]))); s.end_headers(); s.wfile.write(ver[0]); return
         if m == 'GET' and what in over: r = json.dumps(over[what]).encode(); st = 200
         elif m == 'POST' and what == 'joinroom': r = b'{}'; st = 200
         else:
@@ -74,8 +75,8 @@ def goto(name, wait=.12):
     press(*['R2'] * ((j - i) % len(TABS_ORDER)), wait=wait); cur[0] = name
 did = lambda what, **d: until(lambda: [p for w, p in posts if w == what and all(p.get(k) == v for k, v in d.items())], 5)
 print('\n-- the program')
-shot('00-starting', 1); check('sends its own payload when none is running', until(lambda: b'PAYLOAD' in sent)); up[0] = True
-check('then connects', did('servers', game='iw6')); shot('01-games', 1.5)
+shot('00-starting', 1); check('sends its own payload when none is running', until(lambda: b'PAYLOAD' in sent)); ver[0] = b'0.9.1'; up[0] = True
+check('an older same-minor payload (0.9.1) is accepted, not rejected as old', did('servers', game='iw6')); ver[0] = None; shot('01-games', 1.5)
 press('D', 'D', 'X'); time.sleep(.3); shot('02-password'); press('X', 'R', 'X', 'OPT'); check('a locked server sends its password', did('play', game='iw6', addr='9.9.9.2:27016') and posts[-1][1].get('pass') == 'qw', posts[-1]); shot('03-start-game')
 check('its add-on is switched on first', until(lambda: 'PREPARE Ghosts' in lines)); press('X'); check('says when the game is missing or starts it', did('launch', game='iw6')); check('then closes itself so the game can open', until(lambda: a.poll() is not None or b'EXIT' in (a.stdout.readline() or b'')))
 HP = str(h.server_port); a.kill(); a = subprocess.Popen(a.args, env={**os.environ, 'APP_ASSETS': assets, 'APP_MENU': str(h.server_port), 'APP_LOADER': str(L.getsockname()[1])}, stdin=subprocess.PIPE, stdout=subprocess.PIPE); time.sleep(1.2)

@@ -310,6 +310,30 @@ static void fetch_pictures(const char *state)
         fetch_picture(stamps[i]);
 }
 
+/* How much of a version string covers the major.minor (e.g. "0.9" in "0.9.28"): up to and
+ * including the second dot, or the whole string if it has fewer than two dots. */
+static size_t minor_len(const char *v)
+{
+    size_t i = 0;
+    int dots = 0;
+
+    for (; v[i]; i++)
+        if (v[i] == '.' && ++dots == 2)
+            return i + 1;
+
+    return i;
+}
+
+/* True when two versions share a major.minor line, e.g. 0.9.28 and 0.9.29. The app and the
+ * payload are installed and updated separately, so a patch-level skew must not be treated as
+ * a different program. */
+static int same_minor(const char *a, const char *b)
+{
+    size_t la = minor_len(a), lb = minor_len(b);
+
+    return la == lb && !strncmp(a, b, la);
+}
+
 static void *work(void *unused)
 {
     static char page[40000];
@@ -326,7 +350,12 @@ static void *work(void *unused)
         {
             int status = ask("version", NULL, page, sizeof page);
 
-            if (status == 200 && !strcmp(page, LP_RELEASE))
+            /* Accept any payload on the same major.minor line (e.g. 0.9.x). An exact match was
+             * too strict: the app and the payload are installed and updated separately, so a
+             * patch-level skew (app 0.9.30 vs an autoloaded 0.9.28) would otherwise hard-lock
+             * the app into a restart loop it cannot escape, since a running payload won't close
+             * to make way for the bundled one. Only a different major.minor still gets replaced. */
+            if (status == 200 && same_minor(page, LP_RELEASE))
             {
                 checked = 1;
                 next_state = next_list = 0;
