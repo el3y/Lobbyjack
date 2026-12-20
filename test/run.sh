@@ -17,3 +17,4 @@ python3 test/servers.py
 python3 test/friends.py
 python3 test/rooms.py
 python3 test/app.py
+python3 test/stuck.py

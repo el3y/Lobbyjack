@@ -67,6 +67,7 @@ static void *heartbeat_thread(void *arg)
     (void)arg;
 
     unsigned long last_tx = 0, last_rx = 0;
+    time_t told = 0;
 
     while (!quit)
     {
@@ -79,6 +80,18 @@ static void *heartbeat_thread(void *arg)
                 auto_scan();
 
             send_identity();
+
+            /* Says in the log when the menu is stuck on one request, and which. Nothing is ended
+             * here -- a game may still be playing over the relay -- but the next start (opening
+             * the program again) ends this copy, and the log says what wedged it. */
+            time_t busy = lp_web_busy;
+
+            if (busy && time(NULL) - busy >= 20 && told != busy)
+            {
+                told = busy;
+                dbg("[watchdog] the menu has been stuck for %lds on: %s", (long)(time(NULL) - busy),
+                    lp_web_busy_what[0] ? lp_web_busy_what : "(a request still arriving)");
+            }
 
             if (link_up)
             {

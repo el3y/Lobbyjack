@@ -409,3 +409,39 @@ void bl_end_older_instances(void)
 
     free(tab);
 }
+
+/* Ends every other Lobbyjack, however old and whatever process we run in. Only for when one is
+ * known to be stuck: it holds the menu port but won't answer or let go. A game crashing while
+ * Lobbyjack was busy with it can leave the old copy like that, and then reopening Lobbyjack
+ * showed "Starting" for good, because every attempt reached the stuck copy instead of the new one.
+ * bl_end_older_instances can't cover that: it only works when we have a process of our own, and
+ * only ends copies started before ours. */
+void bl_end_other_copies(void)
+{
+    size_t len = 0, off = 0;
+    uint8_t *tab = bl_proc_table(&len);
+    pid_t me = getpid();
+    struct kinfo_proc *ki;
+
+    if (!tab)
+    {
+        dbg("[boot] could not read the process table to end a stuck copy, errno=%d", errno);
+        return;
+    }
+
+    while ((ki = bl_proc_next(tab, len, &off)) != NULL)
+    {
+        char comm[sizeof ki->ki_comm + 1];
+        bl_proc_comm(ki, comm, sizeof comm);
+
+        if (ki->ki_pid <= 1 || ki->ki_pid == me || strcmp(comm, BL_PROCESS_NAME))
+            continue;
+
+        if (kill(ki->ki_pid, SIGKILL) == 0)
+            dbg("[boot] ended a stuck %s, pid %d", BL_PROCESS_NAME, (int)ki->ki_pid);
+        else
+            dbg("[boot] could not end stuck %s pid %d, errno=%d", BL_PROCESS_NAME, (int)ki->ki_pid, errno);
+    }
+
+    free(tab);
+}

@@ -24,6 +24,27 @@ Modified in December 2026 for Lobbyjack, which is built on BetterLAN.
 #include "notify.h"
 #include "log.h"
 #include "link.h"
+#include "process.h"
+
+/* Asked to stop, but something (a thread stuck on a game that crashed, say) keeps us from
+ * getting there: go anyway, so the copy that asked can start. Only with a process of our own --
+ * inside a system process, leaving would end that process too. */
+static void *leave_soon(void *unused)
+{
+    (void)unused;
+
+    for (int i = 0; i < 15; i++)
+        sleep(1);
+
+    if (bl_own_process)
+    {
+        dbg("[ctl] asked to stop 15s ago and still here; leaving now");
+        log_flush();
+        _exit(0);
+    }
+
+    return NULL;
+}
 
 // listens on the control port; a new build connects here and sends 'kill' to take over
 void *control_thread(void *arg)
@@ -99,6 +120,12 @@ void *control_thread(void *arg)
 
                 notify(BL_NOTIFY_STOPPED);
                 quit = 1;
+
+                pthread_t t;
+
+                if (pthread_create(&t, NULL, leave_soon, NULL) == 0)
+                    pthread_detach(t);
+
                 link_up = 0;
 
                 lp_disconnect();

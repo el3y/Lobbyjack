@@ -5,12 +5,15 @@
 #include "../../include/launch.h"
 
 #include <arpa/inet.h>
+#include <errno.h>
+#include <fcntl.h>
 #include <netinet/in.h>
 #include <signal.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/select.h>
 #include <sys/socket.h>
 #include <sys/time.h>
 #include <unistd.h>
@@ -50,11 +53,31 @@ static int dial(int port, int secs)
     setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
     setsockopt(s, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof tv);
 
+    /* Connect with a time limit. A stuck Lobbyjack can leave the port open with nobody taking
+     * calls; once its queue fills, a plain connect() waits over a minute, and the whole
+     * start-up (including pushing a fresh payload to replace the stuck one) waited with it. */
+    int flags = fcntl(s, F_GETFL, 0), err = 0;
+    socklen_t elen = sizeof err;
+
+    fcntl(s, F_SETFL, flags | O_NONBLOCK);
+
     if (connect(s, (struct sockaddr *)&a, sizeof a))
     {
-        close(s);
-        return -1;
+        fd_set w;
+        struct timeval limit = {secs < 3 ? secs : 3, 0};
+
+        FD_ZERO(&w);
+        FD_SET(s, &w);
+
+        if (errno != EINPROGRESS || select(s + 1, NULL, &w, NULL, &limit) != 1 ||
+            getsockopt(s, SOL_SOCKET, SO_ERROR, &err, &elen) || err)
+        {
+            close(s);
+            return -1;
+        }
     }
+
+    fcntl(s, F_SETFL, flags);
 
     return s;
 }
@@ -337,8 +360,8 @@ static int same_minor(const char *a, const char *b)
 static void *work(void *unused)
 {
     static char page[40000];
-    uint64_t next_state = 0, next_list = 0, sent = 0;
-    int sends = 0, checked = 0, tries = 0;
+    uint64_t next_state = 0, next_list = 0, sent = 0, first = 0;
+    int sends = 0, checked = 0;
 
     (void)unused;
 
@@ -367,7 +390,12 @@ static void *work(void *unused)
              * pushing our own, and push at most twice with a long gap. This stops instances
              * piling up and killing a running one, which would drop a game's plugin widen and
              * watch mid-launch and leave the game crashing or stuck. */
-            if ((!sent && tries >= 8) || (sent && now - sent > 25000 && sends < 2))
+            /* Counted in time, not tries: against a stuck copy each try waits out its own
+             * time limit, and eight of them kept "Starting" up for over half a minute. */
+            if (!first)
+                first = now;
+
+            if ((!sent && now - first >= 3200) || (sent && now - sent > 25000 && sends < 2))
             {
                 sends++;
                 sent = now;
@@ -382,7 +410,6 @@ static void *work(void *unused)
             else if (now - sent > 25000)
                 link_is(status < 0 ? LINK_LOADER : LINK_OLD);
 
-            tries++;
             usleep(400000);
             continue;
         }
@@ -449,6 +476,7 @@ static void *work(void *unused)
                 checked = 0;
                 sent = 0;
                 sends = 0;
+                first = plat_ms() - 3200; /* it was up and has gone: no need to wait for an autoload */
                 continue;
             }
 

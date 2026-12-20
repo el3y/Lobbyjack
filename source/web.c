@@ -29,6 +29,7 @@
 /* Defined in process.c; declared here directly so this file doesn't pull in the payload-only
  * process headers (which the host-side simulator build can't compile). */
 void bl_end_older_instances(void);
+void bl_end_other_copies(void);
 #endif
 
 #include <arpa/inet.h>
@@ -46,6 +47,8 @@ void bl_end_older_instances(void);
 int lp_web_port = LP_WEB_PORT;
 uint32_t lp_home_ip;
 volatile int lp_tv_views; /* how often the TV has loaded the menu */
+volatile time_t lp_web_busy; /* when the request being answered came in, 0 when none is */
+char lp_web_busy_what[48];  /* its first line, for the log if it never finishes */
 
 static const char page[] =
 #include "page.h"
@@ -324,6 +327,9 @@ static void serve(int c)
         req[n] = 0;
         body = strstr(req, "\r\n\r\n");
 
+        if (body && !lp_web_busy_what[0])
+            snprintf(lp_web_busy_what, sizeof lp_web_busy_what, "%.*s", (int)strcspn(req, "\r\n"), req);
+
         if (body)
         {
             const char *len = header(req, "Content-Length");
@@ -491,10 +497,11 @@ void *lp_web_thread(void *arg)
     if (s < 0)
         return NULL;
 
+    /* SO_REUSEADDR only. SO_REUSEPORT used to be set too, but it let us "take" the port while a
+     * stuck old copy was still listening on it -- and the PS5 kept handing every connection to the
+     * old one, so the program never got an answer and sat on "Starting". Without it the port shows
+     * as busy, and the loop below ends the stuck copy. */
     setsockopt(s, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one);
-#ifdef SO_REUSEPORT
-    setsockopt(s, SOL_SOCKET, SO_REUSEPORT, &one, sizeof one);
-#endif
 
     /* An instance we just replaced may still be letting go of the port
      * (boot asks the old one to exit). SO_REUSEADDR only covers a socket
@@ -519,12 +526,15 @@ void *lp_web_thread(void *arg)
              * after a game and the menu never comes up" case. Don't just wait it out: end any
              * older LANParty still around and keep trying, over ~20s, so one bad handoff can't
              * leave the menu dead until the console is restarted. */
-            if (tries == 4 || tries == 20)
+            if (tries == 4 || tries == 10 || tries == 20)
             {
                 lp_log("[menu] port %d still held after %d tr%s; ending any stale instance", lp_web_port, tries,
                        tries == 1 ? "y" : "ies");
 #ifdef __PROSPERO__
-                bl_end_older_instances();
+                if (tries == 4)
+                    bl_end_older_instances();
+                else
+                    bl_end_other_copies(); /* still held: whatever holds it is stuck, end it */
 #endif
             }
 
@@ -562,7 +572,12 @@ void *lp_web_thread(void *arg)
         setsockopt(c, SOL_SOCKET, SO_SNDTIMEO, &slow, sizeof slow);
 
         if (home_address(from.sin_addr.s_addr))
+        {
+            lp_web_busy_what[0] = 0;
+            lp_web_busy = time(NULL);
             serve(c);
+            lp_web_busy = 0;
+        }
 
         close(c);
     }

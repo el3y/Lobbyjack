@@ -34,5 +34,6 @@ pid_t bl_game_program(const char *id, char *program, size_t size);
 int bl_open_game(char title[10]);
 int bl_app_open(void);
 void bl_end_older_instances(void);
+void bl_end_other_copies(void);
 
 #endif
