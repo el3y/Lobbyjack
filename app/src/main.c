@@ -251,7 +251,7 @@ static void build_online(void)
                      : xemo ? "Press X. XeMoNet goes on, the game starts, and it goes off again when you leave. Use the game's own online menu."
                      : !strcmp(service, "EZFN") ? "Uses EZFN's own version of Fortnite and a free account from ezfn.dev. Sign in inside the game."
                      : !strcmp(service, "Nightfall") ? "Set it up once with the steps from nightfall-lce.com. Then use the game's own online menu."
-                     : "Set up its own plugin and login once, from lossantosonline.com. Lobbyjack turns XeMoNet off for GTA V first, so they don't clash.");
+                     : "Press X. Lobbyjack copies LSOPlugin.prx to nexHEN and turns XeMoNet off for GTA V so they don't clash. Your BlueSphere key must be in /data/bluesphere/bluesphere.txt. Set it up first from lossantosonline.com.");
 
             if (!pass)
                 act(r, START, fits && !other ? "Play" : "Play anyway");
@@ -268,7 +268,7 @@ static void build_setup(void)
         {"2. XeMoNet", "Free account", "Sign in with Discord for your own key and XeMo.prx. Put the .prx on a USB stick or in /data/nexHEN/plugins. Never share the key.", 1},
         {"3. EZFN", "Free account", "For Fortnite 7.40, update 2.02. Make the account, then sign in inside the game. No plugin needed.", 2},
         {"4. PSXNet", "Free account", "For GTA VI. Put psxnet.elf in /data/nexHEN/payloads, then follow the site's steps.", 3},
-        {"5. Los Santos Online", "Account", "For GTA V 1.52 or 1.53. Its plugin and login file come from your dashboard. Check if it costs anything first.", 4},
+        {"5. Los Santos Online", "Account", "For GTA V 1.52 or 1.53. From lossantosonline.com: get LSOPlugin.prx (put it on USB or in /data/nexHEN/plugins) and your BlueSphere login key, saved as /data/bluesphere/bluesphere.txt. Then pick GTA V, Los Santos Online. Check if it costs anything first.", 4},
         {"6. Nightfall", "Account", "For Minecraft PS4 Edition 1.95. Sign up on its site and follow its setup steps.", 5},
         {"7. RPCN", "Free account", "For PS3 games in PS5SX3. Make the account inside PS5SX3. The site shows which games have players.", 6},
         {"No account needed", "", "Friends rooms, Ghosts, Advanced Warfare, Quake III, RetroArch, Dreamcast and the Recomp games.\n\nUse a new password for every account, and never your PSN one.", 0}};

@@ -23,6 +23,17 @@ Still rough — fast-loading games:
     lands. 0.9.20-rc3+ tightens the freeze cycle to try to beat it; pending a
     hardware re-test. If a fast game still crashes, that's the timing to tune.
 
+Los Santos Online (GTA V, powered by BlueSphere)
+------------------------------------------------
+GTA V 1.52/1.53 online through lossantosonline.com. Two things come from them:
+LSOPlugin.prx (put it on USB or in /data/nexHEN/plugins) and your BlueSphere
+login key, saved on the console as /data/bluesphere/bluesphere.txt. Then pick
+"GTA V - Los Santos Online" in Lobbyjack: it loads LSOPlugin.prx into GTA V and
+switches XeMoNet off for GTA V so the two don't clash. If BlueSphere logs
+"Detected game: Unknown", the plugin was loaded outside the game - let Lobbyjack
+start GTA V so it's injected into the running game. No bluesphere.txt = it can't
+log in. Lobbyjack doesn't ship the plugin or the key; they're yours from them.
+
 PSXNet (GTA VI, separate private network)
 -----------------------------------------
 Put PSXNet's psxnet.elf in /data/nexHEN/payloads. Open lobbies show in Lobbyjack

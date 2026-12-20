@@ -115,6 +115,7 @@ static const struct { const char *name, *ids, *versions, *service; } games[] = {
  * plugin goes on only for that game; the other networks' go off, so two never clash. */
 static const struct { const char *service, *prx, *find; } nets[] = {
     {"XeMoNet", "XeMo.prx", "xemo"},
+    {"Los Santos Online", "LSOPlugin.prx", "lso"},
     {NULL, NULL, NULL},
 };
 
@@ -172,6 +173,8 @@ int ol_second = 1000;
 /* the last XeMoNet game: 1 starting, 2 playing with it, 3 playing without it, 4 closed, 5 closed early, 6 never opened, 7 stopped by the console for a system call */
 static char last_id[10];
 static int last_state, last_call, turn;
+/* the service the player last set up, so a game on two services (GTA V) is watched as the right one */
+static char armed_svc[40], armed_id[10];
 int ol_klog = 3232;
 const char *ol_crash = "/data/LANParty/xemonet-crash.txt";
 const char *ol_hidden = "/data/LANParty/hidden.txt"; /* title IDs or names the player has taken out of the menu */
@@ -524,6 +527,12 @@ const char *ol_prepare(const char *which, char id[10])
             snprintf(wrong, sizeof wrong, "nexHEN couldn't set up %s: %.100s", service, why);
             return wrong;
         }
+    }
+
+    if (prx)
+    {
+        snprintf(armed_svc, sizeof armed_svc, "%s", service);
+        snprintf(armed_id, sizeof armed_id, "%s", id);
     }
 
     return NULL;
@@ -902,7 +911,8 @@ void ol_watch(const char *id, int wait)
     if (!w)
         return;
 
-    const char *svc = svc_of_id(id), *prx = svc ? net_prx(svc) : NULL;
+    const char *svc = armed_id[0] && !strcmp(armed_id, id) ? armed_svc : svc_of_id(id);
+    const char *prx = svc ? net_prx(svc) : NULL;
 
     note(id);
     snprintf(w->id, sizeof w->id, "%s", id);

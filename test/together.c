@@ -27,7 +27,7 @@ int main(int c, char **v)
         line[strcspn(line, "\n")] = 0;
         if (!strcmp(line, "json")) { ol_json(json, sizeof json); printf("JSON %s\n", json); }
         else if (!strncmp(line, "cod ", 4)) printf("COD %d\n", al_ask(ol_port, "CoD-x.sprx", line + 4, why, sizeof why));
-        else { const char *no = ol_prepare(line, id); if (!no && ol_xemo(line)) ol_watch(id, 60); printf("PLAY %s\n", no ? no : id); }
+        else { const char *no = ol_prepare(line, id); if (!no && ol_plugin(line)) ol_watch(id, 60); printf("PLAY %s\n", no ? no : id); }
         fflush(stdout);
     }
     return 0;

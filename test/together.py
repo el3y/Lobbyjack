@@ -12,7 +12,7 @@ def until(f, s=6):
         time.sleep(.02)
     return False
 for d in ('apps/CUSA06014', 'apps/CUSA07202', 'apps/CUSA00419', 'apps/CUSA00018', 'usb', 'hen'): os.makedirs(f'{t}/{d}')
-for f in ('usb/XeMo.prx', 'hen/CoD-x.sprx', 'hen/DeadOps.sprx', 'hen/LSO.prx'): open(f'{t}/{f}', 'w').write(f)
+for f in ('usb/XeMo.prx', 'usb/LSOPlugin.prx', 'hen/CoD-x.sprx', 'hen/DeadOps.sprx', 'hen/Mod.prx'): open(f'{t}/{f}', 'w').write(f)
 rules = {('DeadOps.sprx', 'CUSA00005')}; loaded = set(); game = ''; down = False; clashes = []
 def start(g):
     global game; game = g; loaded.clear(); loaded.update(p for p, i in rules if i == g); open(t + '/open', 'w').write(g)
@@ -70,13 +70,13 @@ say(T, 'PLAY'); start('CUSA06014'); time.sleep(.3); os.remove(t + '/open'); time
 say(T, 'PLAY'); say(A, 'PLAY'); check('changing your mind leaves only the new game on', until(lambda: not on('CUSA06014')) and on('CUSA07202')); start('CUSA07202'); check('and that one gets XeMoNet', until(lambda: state() == 2)); stop(); until(lambda: not on('CUSA07202'))
 say(T, 'PLAY'); time.sleep(.2); say(T, 'PLAY'); start('CUSA06014'); time.sleep(1); check('pressing Play twice still works', on('CUSA06014') and loaded == {'XeMo.prx'}); stop(); check('and goes off once', until(lambda: not on('CUSA06014')))
 say(T, 'PLAY'); check('a game that never opens is switched off again', until(lambda: not on('CUSA06014') and state() == 6)); n = len(lines)
-rules.add(('LSO.prx', 'CUSA00419')); say(X, 'PLAY'); check('another online plugin for the same game is pointed out', until(lambda: any('LSO.prx loads with this game too' in l for l in lines[n:]))); check('the other network for GTA V takes XeMoNet out', say(L, 'PLAY') == 'CUSA00419' and not on('CUSA00419') and ('LSO.prx', 'CUSA00419') in rules)
-start('CUSA00419'); time.sleep(.3); check('so only one network is in the game', loaded == {'LSO.prx'}, loaded); stop(); time.sleep(.5)
+rules.add(('Mod.prx', 'CUSA00419')); say(X, 'PLAY'); check('another online plugin for the same game is pointed out', until(lambda: any('Mod.prx loads with this game too' in l for l in lines[n:]))); check('the other network for GTA V takes XeMoNet out', say(L, 'PLAY') == 'CUSA00419' and not on('CUSA00419') and ('LSOPlugin.prx', 'CUSA00419') in rules)
+start('CUSA00419'); time.sleep(.3); check('our network loads for GTA V and XeMoNet stays out', 'LSOPlugin.prx' in loaded and 'XeMo.prx' not in loaded, loaded); stop(); check('and it goes off when the game closes', until(lambda: ('LSOPlugin.prx', 'CUSA00419') not in rules)); time.sleep(.5)
 n = len(lines); say(T, 'PLAY'); time.sleep(.4); check('games with no rival get no warning', not any('loads with this game too' in l for l in lines[n:])); start('CUSA06014'); until(lambda: state() == 2); down = True; stop(); check('if nexHEN is busy then, it is remembered', until(lambda: any("Couldn't switch XeMoNet off" in l for l in lines)) and on('CUSA06014') and open(t + '/note').read() == 'CUSA06014\n')
 p.kill(); down = False; p = run(); check('and done the next time Lobbyjack starts', until(lambda: not on('CUSA06014')) and until(lambda: not os.path.exists(t + '/note')))
 say(T, 'PLAY'); start('CUSA06014'); until(lambda: state() == 2); p.kill(); p = run(); time.sleep(.6); check('restarting Lobbyjack mid-game leaves the game alone', on('CUSA06014')); stop(); check('and still switches it off after', until(lambda: not on('CUSA06014')))
 n = len(lines); kn = len(kc); say(T, 'PLAY'); until(lambda: len(kc) > kn); time.sleep(.3); start('CUSA06014'); time.sleep(.1); kc[-1].sendall(b'XeMoNet key=SECRET123\nPPRBUG-22859: the process pid=342 directly issued a sys'); time.sleep(.1); kc[-1].sendall(b'call 591 at 0x145525efe\nexception: 0xa002030a (SYSTEM_ILLEGAL_FUNCTION_CALL)\n'); time.sleep(.1); stop()
 check('a forbidden system call is named', until(lambda: state() == 7) and json.loads(say('json', 'JSON'))['call'] == 591 and any('system call 591' in l for l in lines[n:]), lines[-2:]); c = open(t + '/crash').read(); check('the log keeps the crash and nothing private', 'syscall 591 at 0x145525efe' in c and '0xa002030a' in c and 'SECRET' not in c and 'syscall 99' not in c, c)
-check('nothing was pushed into a running game', not clashes, clashes); check('every other rule is as it was', rules == {cod, ('DeadOps.sprx', 'CUSA00005'), ('LSO.prx', 'CUSA00419')}, rules)
+check('nothing was pushed into a running game', not clashes, clashes); check('every other rule is as it was', rules == {cod, ('DeadOps.sprx', 'CUSA00005'), ('Mod.prx', 'CUSA00419')}, rules)
 check('no errors', p.poll() is None and not [l for l in lines if 'Sanitizer' in l or 'runtime error' in l]); p.kill()
 print(f'\n{ok} passed, {bad} failed'); sys.exit(bad > 0)
