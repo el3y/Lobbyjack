@@ -9,6 +9,7 @@
 #include <fcntl.h>
 #include <netinet/in.h>
 #include <signal.h>
+#include <stdarg.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -16,6 +17,7 @@
 #include <sys/select.h>
 #include <sys/socket.h>
 #include <sys/time.h>
+#include <time.h>
 #include <unistd.h>
 
 #ifndef MSG_NOSIGNAL
@@ -128,8 +130,6 @@ static int ask(const char *path, const char *body, char *out, size_t size)
     return status;
 }
 
-#define NEXHEN_PORT 9030
-
 /* Talk to nexHEN directly -- NOT the payload -- to switch a game's network plugin off. This is
  * the whole point of doing it here in the app: the app is alive even when Lobbyjack won't start,
  * so a network left stuck on after a game (XeMoNet keeping its connection alive, say) can be
@@ -162,7 +162,10 @@ static void nexhen_off(const char *plugin, const char *title)
     memcpy(b + n, title, st);
     n += st;
 
-    s = dial(NEXHEN_PORT, 8);
+    if (plat_nexhen_port <= 0)
+        return;
+
+    s = dial(plat_nexhen_port, 8);
 
     if (s >= 0)
     {
@@ -178,10 +181,75 @@ static void nexhen_off(const char *plugin, const char *title)
 /* Clear anything a game left running that can stop Lobbyjack coming back: the network plugin that
  * was left on for the last game, and a PSXNet payload that didn't close itself. Safe to run before
  * every start attempt -- it does nothing if nothing was left stuck. */
+/* A small log the app keeps across restarts, so what happens when the payload won't come back after
+ * a game is recorded even though the payload's own log can't be (it may be dead). Append-only, kept
+ * small. The path can be overridden for testing. */
+static const char *events_path(void)
+{
+    const char *p = getenv("APP_EVENTS");
+
+    return p ? p : "/data/LANParty/app-events.log";
+}
+
+static void app_event(const char *fmt, ...)
+{
+    const char *path = events_path();
+    FILE *f = fopen(path, "a");
+
+    if (!f)
+        return;
+
+    /* UTC time of day, worked out by hand so it builds on the console's libc (no gmtime_r there) */
+    long secs = (long)time(NULL);
+    int tod = (int)(secs % 86400);
+    char when[16];
+
+    snprintf(when, sizeof when, "%02d:%02d:%02d", tod / 3600, (tod % 3600) / 60, tod % 60);
+    fprintf(f, "%s ", when);
+
+    va_list ap;
+    va_start(ap, fmt);
+    vfprintf(f, fmt, ap);
+    va_end(ap);
+
+    fputc('\n', f);
+
+    long size = ftell(f);
+
+    fclose(f);
+
+    if (size <= 65536)
+        return;
+
+    /* keep the last 32 KB so it never grows without bound */
+    f = fopen(path, "r");
+
+    if (!f)
+        return;
+
+    char *buf = malloc(32768);
+
+    if (buf && !fseek(f, size - 32768, SEEK_SET))
+    {
+        size_t n = fread(buf, 1, 32768, f);
+        FILE *w = fopen(path, "w");
+
+        if (w)
+        {
+            fwrite(buf, 1, n, w);
+            fclose(w);
+        }
+    }
+
+    free(buf);
+    fclose(f);
+}
+
 static void clear_stuck_networks(void)
 {
     char id[16] = "";
-    FILE *f = fopen("/data/LANParty/xemonet.txt", "r");
+    const char *note = getenv("APP_NOTE");
+    FILE *f = fopen(note ? note : "/data/LANParty/xemonet.txt", "r");
 
     if (f)
     {
@@ -192,7 +260,10 @@ static void clear_stuck_networks(void)
     }
 
     if (strlen(id) == 9 && !strncmp(id, "CUSA", 4))
+    {
+        app_event("clear: last game %s left a plugin on; switching XeMoNet off", id);
         nexhen_off("XeMo.prx", id);
+    }
 
     f = fopen("/data/nexHEN/psxnet.pid", "r");
 
@@ -206,6 +277,33 @@ static void clear_stuck_networks(void)
         if (pid > 1)
             kill((pid_t)pid, SIGTERM);
     }
+}
+
+/* Remove a leftover Quake "+connect <server>" file. The payload normally deletes it once the game
+ * has read it, but a game launch can kill the payload before that runs, so the file lingers and Quake
+ * rejoins the same server on every launch. Only our own one-line +connect file is touched, never a
+ * cmdline.txt the player wrote themselves. The folder can be overridden for testing. */
+static void clear_game_connect(void)
+{
+    const char *dir = getenv("APP_QUAKE_DIR");
+    char path[256];
+
+    snprintf(path, sizeof path, "%s/cmdline.txt", dir ? dir : "/data/homebrew/PPSA99319");
+
+    FILE *f = fopen(path, "r");
+
+    if (!f)
+        return;
+
+    char line[96] = "", rest[4];
+    unsigned a, b, c, d, port;
+    int ours = fgets(line, sizeof line, f) &&
+               sscanf(line, "+connect %3u.%3u.%3u.%3u:%5u%3s", &a, &b, &c, &d, &port, rest) == 5 && fgetc(f) == EOF;
+
+    fclose(f);
+
+    if (ours && !unlink(path))
+        app_event("clear: removed leftover Quake connect to %u.%u.%u.%u:%u so it won't rejoin it", a, b, c, d, port);
 }
 
 static int load_payload(void)
@@ -226,6 +324,9 @@ static int load_payload(void)
 
     s = dial(plat_loader_port, 10);
 
+    if (s < 0)
+        app_event("restart: loader on %d unreachable -- can't relaunch the payload (nexHEN reload needed)", plat_loader_port);
+
     while (s >= 0 && ok && (k = fread(b, 1, sizeof b, f)) > 0)
         for (size_t done = 0; ok && done < k;)
         {
@@ -238,7 +339,10 @@ static int load_payload(void)
     fclose(f);
 
     if (s >= 0)
+    {
         close(s);
+        app_event("restart: %s the payload to the loader", ok ? "pushed" : "failed sending");
+    }
 
     return s >= 0 && ok ? 0 : -1;
 }
@@ -262,15 +366,25 @@ static void keep(char *to, size_t size, const char *from)
 
 static void link_is(int now)
 {
+    int changed = 0;
+
     pthread_mutex_lock(&net_lock);
 
     if (net_link != now)
     {
         net_link = now;
         net_changes++;
+        changed = 1;
     }
 
     pthread_mutex_unlock(&net_lock);
+
+    if (changed)
+    {
+        static const char *const name[] = {"starting", "connected", "loader-failed", "older-running"};
+
+        app_event("state: %s", now >= 0 && now <= LINK_OLD ? name[now] : "?");
+    }
 }
 
 #define PICTURE (120 * 120 * 2)
@@ -364,6 +478,15 @@ static void *work(void *unused)
     int sends = 0, checked = 0;
 
     (void)unused;
+
+    app_event("open: app build %s", LP_RELEASE);
+
+    /* Every time the app opens, switch off any service plugin the last game left on, before we even
+     * try to connect. A game launch can kill the payload, so the plugin's own switch-off may never
+     * have run -- and a stuck plugin keeps the next game (and the payload) from starting clean. The
+     * app is alive here even when the payload isn't, so this is the one place that always runs. */
+    clear_stuck_networks();
+    clear_game_connect();
 
     for (;;)
     {

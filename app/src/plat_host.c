@@ -8,9 +8,9 @@
 #include <string.h>
 #include <time.h>
 #include <unistd.h>
-const char *plat_assets; int plat_menu_port, plat_loader_port;
+const char *plat_assets; int plat_menu_port, plat_loader_port, plat_nexhen_port;
 static uint32_t last[W * H];
-const char *plat_open(void) { plat_assets = getenv("APP_ASSETS"); plat_menu_port = atoi(getenv("APP_MENU")); plat_loader_port = atoi(getenv("APP_LOADER")); return NULL; }
+const char *plat_open(void) { plat_assets = getenv("APP_ASSETS"); plat_menu_port = atoi(getenv("APP_MENU")); plat_loader_port = atoi(getenv("APP_LOADER")); plat_nexhen_port = getenv("APP_NEXHEN") ? atoi(getenv("APP_NEXHEN")) : 0; return NULL; }
 void plat_show(const uint32_t *c) { memcpy(last, c, sizeof last); }
 uint64_t plat_ms(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (uint64_t)t.tv_sec * 1000 + (uint64_t)t.tv_nsec / 1000000; }
 void plat_exit(void) { puts("EXIT"); fflush(stdout); }

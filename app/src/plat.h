@@ -14,5 +14,5 @@ uint32_t plat_buttons(void);             /* held down now */
 uint64_t plat_ms(void);
 void plat_exit(void);
 extern const char *plat_assets;
-extern int plat_menu_port, plat_loader_port;
+extern int plat_menu_port, plat_loader_port, plat_nexhen_port;
 #endif

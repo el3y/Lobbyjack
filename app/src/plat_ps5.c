@@ -29,7 +29,7 @@ int sceKernelMapDirectMemory(void **addr, size_t size, int protection, int flags
 #define FRAME 0x1000000u
 
 const char *plat_assets = "/app0/assets";
-int plat_menu_port = 9040, plat_loader_port = 9021;
+int plat_menu_port = 9040, plat_loader_port = 9021, plat_nexhen_port = 9030;
 
 static int video = -1, pad = -1, shown, user;
 static uint8_t *frames[2];

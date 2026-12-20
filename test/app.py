@@ -34,6 +34,17 @@ def loader():
         sent.append(d)
         if d == b'PSXNET FILE' and not PX.on: threading.Thread(target=px_serve, daemon=True).start()
 threading.Thread(target=loader, daemon=True).start()
+# mock nexHEN: records the SET_PLUGIN messages the app sends to switch a stuck plugin off
+NX = socket.socket(); NX.bind(('127.0.0.1', 0)); NX.listen(4); nxseen = []
+def nexhen():
+    while 1:
+        c = NX.accept()[0]; d = c.recv(4096); nxseen.append(d); c.send(b'\x00\x00\x00\x00'); c.close()
+threading.Thread(target=nexhen, daemon=True).start()
+# the app's own copy of the note (in reality it shares the payload's, but the sim clears that on its
+# own startup; here we want the payload-dead case, where the note persists and the app does the clear)
+open(tmp + '/app-note.txt', 'w').write('CUSA02819\n')
+# a leftover Quake +connect file the app should delete on boot so the game stops rejoining it
+os.makedirs(tmp + '/quake'); open(tmp + '/quake/cmdline.txt', 'w').write('+connect 9.9.9.9:27960\n')
 open(tmp + '/psxnet.elf', 'wb').write(b'PSXNET FILE')
 [os.makedirs(tmp + '/apps/' + i) for i in ('CUSA06014', 'CUSA07202', 'CUSA00419', 'CUSA77777', 'CUSA77778')]; os.makedirs(tmp + '/usb/GoldHEN/plugins')
 open(tmp + '/xemonet.txt', 'w').write('CUSA02819\n')
@@ -62,7 +73,7 @@ h = http.server.ThreadingHTTPServer(('127.0.0.1', 0), P); threading.Thread(targe
 assets = tmp + '/assets'; os.makedirs(assets); open(assets + '/art.bin', 'wb').write(open(here + '/../app/assets/art.bin', 'rb').read()); open(assets + '/lanparty-ps5.elf', 'wb').write(b'PAYLOAD')
 _bg = here + '/../app/assets/background.bin'
 if os.path.exists(_bg): open(assets + '/background.bin', 'wb').write(open(_bg, 'rb').read())
-a = subprocess.Popen([here + '/app'], env={**os.environ, 'APP_ASSETS': assets, 'APP_MENU': str(h.server_port), 'APP_LOADER': str(L.getsockname()[1])}, stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+a = subprocess.Popen([here + '/app'], env={**os.environ, 'APP_ASSETS': assets, 'APP_MENU': str(h.server_port), 'APP_LOADER': str(L.getsockname()[1]), 'APP_NEXHEN': str(NX.getsockname()[1]), 'APP_NOTE': tmp + '/app-note.txt', 'APP_EVENTS': tmp + '/app-events.log', 'APP_QUAKE_DIR': tmp + '/quake'}, stdin=subprocess.PIPE, stdout=subprocess.PIPE)
 B = dict(U=0x10, R=0x20, D=0x40, L=0x80, L2=0x100, R2=0x200, L1=0x400, R1=0x800, T=0x1000, O=0x2000, X=0x4000, S=0x8000, OPT=8)
 def press(*k, wait=.12):
     for b in k: a.stdin.write(f'b {B[b]:x}\n'.encode()); a.stdin.flush(); time.sleep(wait)
@@ -75,6 +86,8 @@ def goto(name, wait=.12):
     press(*['R2'] * ((j - i) % len(TABS_ORDER)), wait=wait); cur[0] = name
 did = lambda what, **d: until(lambda: [p for w, p in posts if w == what and all(p.get(k) == v for k, v in d.items())], 5)
 print('\n-- the program')
+check("switches the last game's plugin off over nexHEN on boot", until(lambda: any(b'XeMo.prx' in d and b'CUSA02819' in d for d in nxseen)))
+check("removes the leftover Quake connect file on boot", until(lambda: not os.path.exists(tmp + '/quake/cmdline.txt')))
 shot('00-starting', 1); check('sends its own payload when none is running', until(lambda: b'PAYLOAD' in sent)); ver[0] = b'0.9.1'; up[0] = True
 check('an older same-minor payload (0.9.1) is accepted, not rejected as old', did('servers', game='iw6')); ver[0] = None; shot('01-games', 1.5)
 press('D', 'D', 'X'); time.sleep(.3); shot('02-password'); press('X', 'R', 'X', 'OPT'); check('a locked server sends its password', did('play', game='iw6', addr='9.9.9.2:27016') and posts[-1][1].get('pass') == 'qw', posts[-1]); shot('03-start-game')
