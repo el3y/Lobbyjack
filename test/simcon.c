@@ -105,6 +105,7 @@ int main(int c, char **v)
 {
     if (c < 4) return 2;
     lp_web_port = atoi(v[2]); host = atoi(v[3]);
+    if (getenv("LP_PORT_FILE")) lp_port_file = getenv("LP_PORT_FILE");
     lp_log_dir = v[1]; if (lp_start(v[1])) return 1;
     ll_found("Call of Duty(R): Ghosts", "01.21"); ll_found("Call of Duty: Modern Warfare Remastered", "01.15"); ll_found("Call of Duty: Black Ops III", "01.33"); ll_found("Dying Light 2 Stay Human", "01.02"); ll_found("F1 22", "");
     lp_set_game(getenv("SIM_GAME") ? getenv("SIM_GAME") : "Call of Duty: Ghosts");

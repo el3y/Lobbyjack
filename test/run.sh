@@ -18,3 +18,4 @@ python3 test/friends.py
 python3 test/rooms.py
 python3 test/app.py
 python3 test/stuck.py
+python3 test/port.py

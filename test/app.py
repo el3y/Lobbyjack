@@ -73,7 +73,8 @@ h = http.server.ThreadingHTTPServer(('127.0.0.1', 0), P); threading.Thread(targe
 assets = tmp + '/assets'; os.makedirs(assets); open(assets + '/art.bin', 'wb').write(open(here + '/../app/assets/art.bin', 'rb').read()); open(assets + '/lanparty-ps5.elf', 'wb').write(b'PAYLOAD')
 _bg = here + '/../app/assets/background.bin'
 if os.path.exists(_bg): open(assets + '/background.bin', 'wb').write(open(_bg, 'rb').read())
-a = subprocess.Popen([here + '/app'], env={**os.environ, 'APP_ASSETS': assets, 'APP_MENU': str(h.server_port), 'APP_LOADER': str(L.getsockname()[1]), 'APP_NEXHEN': str(NX.getsockname()[1]), 'APP_NOTE': tmp + '/app-note.txt', 'APP_EVENTS': tmp + '/app-events.log', 'APP_QUAKE_DIR': tmp + '/quake'}, stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+open(tmp + '/port.txt', 'w').write(str(h.server_port) + '\n')  # the live menu port; APP_MENU below is dead, so connecting proves the app read this
+a = subprocess.Popen([here + '/app'], env={**os.environ, 'APP_ASSETS': assets, 'APP_MENU': '1', 'APP_LOADER': str(L.getsockname()[1]), 'APP_NEXHEN': str(NX.getsockname()[1]), 'APP_NOTE': tmp + '/app-note.txt', 'APP_EVENTS': tmp + '/app-events.log', 'APP_QUAKE_DIR': tmp + '/quake', 'APP_PORT_FILE': tmp + '/port.txt'}, stdin=subprocess.PIPE, stdout=subprocess.PIPE)
 B = dict(U=0x10, R=0x20, D=0x40, L=0x80, L2=0x100, R2=0x200, L1=0x400, R1=0x800, T=0x1000, O=0x2000, X=0x4000, S=0x8000, OPT=8)
 def press(*k, wait=.12):
     for b in k: a.stdin.write(f'b {B[b]:x}\n'.encode()); a.stdin.flush(); time.sleep(wait)
@@ -86,6 +87,8 @@ def goto(name, wait=.12):
     press(*['R2'] * ((j - i) % len(TABS_ORDER)), wait=wait); cur[0] = name
 did = lambda what, **d: until(lambda: [p for w, p in posts if w == what and all(p.get(k) == v for k, v in d.items())], 5)
 print('\n-- the program')
+# APP_MENU is dead (port 1); every check below needs a live connection, so them passing proves the
+# app followed the live menu port from port.txt instead of the default.
 check("switches the last game's plugin off over nexHEN on boot", until(lambda: any(b'XeMo.prx' in d and b'CUSA02819' in d for d in nxseen)))
 check("removes the leftover Quake connect file on boot", until(lambda: not os.path.exists(tmp + '/quake/cmdline.txt')))
 shot('00-starting', 1); check('sends its own payload when none is running', until(lambda: b'PAYLOAD' in sent)); ver[0] = b'0.9.1'; up[0] = True

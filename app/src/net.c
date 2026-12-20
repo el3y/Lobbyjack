@@ -245,6 +245,25 @@ static void app_event(const char *fmt, ...)
     fclose(f);
 }
 
+/* The payload records the menu port it actually took (it moves to a spare one when a stuck copy is
+ * holding 9040). Read it so we connect wherever the live payload is, not where a dead copy sits. */
+static int read_menu_port(void)
+{
+    const char *path = getenv("APP_PORT_FILE");
+    FILE *f = fopen(path ? path : "/data/LANParty/port.txt", "r");
+    int port = 0;
+
+    if (!f)
+        return 0;
+
+    if (fscanf(f, "%d", &port) != 1)
+        port = 0;
+
+    fclose(f);
+
+    return port > 0 && port < 65536 ? port : 0;
+}
+
 static void clear_stuck_networks(void)
 {
     char id[16] = "";
@@ -491,6 +510,10 @@ static void *work(void *unused)
     for (;;)
     {
         uint64_t now = plat_ms();
+        int mp = read_menu_port();
+
+        if (mp > 0)
+            plat_menu_port = mp;
 
         if (!checked)
         {

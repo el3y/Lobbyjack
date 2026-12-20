@@ -3,6 +3,7 @@
 #include <stdint.h>
 #define LP_WEB_PORT 9040
 extern int lp_web_port;
+extern const char *lp_port_file; /* file we write the live menu port to, so the app follows a fallback */
 extern uint32_t lp_home_ip; /* this console on the home network, network order */
 extern volatile int lp_tv_views; /* tests run several copies on one machine */
 /* Serves the menu page until *quit is set. arg: volatile int *quit */

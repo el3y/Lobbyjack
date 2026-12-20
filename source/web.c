@@ -45,6 +45,7 @@ void bl_end_other_copies(void);
 #include <unistd.h>
 
 int lp_web_port = LP_WEB_PORT;
+const char *lp_port_file = "/data/LANParty/port.txt"; /* where we record the menu port the app should use */
 uint32_t lp_home_ip;
 volatile int lp_tv_views; /* how often the TV has loaded the menu */
 volatile time_t lp_web_busy; /* when the request being answered came in, 0 when none is */
@@ -481,6 +482,18 @@ static void serve(int c)
         reply(c, "404 Not Found", "text/plain", "Not found", 9);
 }
 
+/* Record the menu port we actually took, so the app can follow us to a fallback port. */
+static void lp_port_write(void)
+{
+    FILE *f = fopen(lp_port_file, "w");
+
+    if (!f)
+        return;
+
+    fprintf(f, "%d\n", lp_web_port);
+    fclose(f);
+}
+
 void *lp_web_thread(void *arg)
 {
     volatile int *quit = arg;
@@ -508,46 +521,62 @@ void *lp_web_thread(void *arg)
      * in TIME_WAIT, not a still-live listener, so wait a few seconds for
      * the handoff instead of leaving the menu dead for the whole session. */
     {
-        int tries = 0, ok = 0;
-        for (; tries < 40 && !*quit; tries++)
+        int base = lp_web_port, ok = 0;
+
+        /* Take the menu port. A copy we just replaced may still be letting go, so give the real port
+         * a few seconds and end a stale one that won't quit. But a copy wedged by a game launch can
+         * hold the port and ignore even SIGKILL forever -- the "reopen after a game and the menu never
+         * comes up, restart needed" case. So don't fight it to the death: after a fair wait, move to a
+         * free port nearby and serve there, then record the port so the app follows us to it. */
+        for (int port = base; port <= base + 12 && !ok && !*quit; port += 2)
         {
-            if (!bind(s, (struct sockaddr *)&a, sizeof a) && !listen(s, 8))
-            {
-                ok = 1;
-                break;
-            }
-            if (errno != EADDRINUSE)
-                break;
-            if (tries == 0)
-                lp_log("[menu] port %d busy, waiting for the old instance to let go", lp_web_port);
+            int span = port == base ? 12 : 3; /* ~6s on the real port, ~1.5s probing each spare */
 
-            /* A stale instance can hold the port without having answered the boot-time request
-             * to quit -- e.g. it wedged while a game was running, which is exactly the "reopen
-             * after a game and the menu never comes up" case. Don't just wait it out: end any
-             * older LANParty still around and keep trying, over ~20s, so one bad handoff can't
-             * leave the menu dead until the console is restarted. */
-            if (tries == 4 || tries == 10 || tries == 20)
+            lp_web_port = port;
+            a.sin_port = htons((uint16_t)port);
+
+            for (int tries = 0; tries < span && !*quit; tries++)
             {
-                lp_log("[menu] port %d still held after %d tr%s; ending any stale instance", lp_web_port, tries,
-                       tries == 1 ? "y" : "ies");
+                if (!bind(s, (struct sockaddr *)&a, sizeof a) && !listen(s, 8))
+                {
+                    ok = 1;
+                    break;
+                }
+                if (errno != EADDRINUSE)
+                {
+                    lp_log("[menu] could not take port %d, errno=%d", port, errno);
+                    close(s);
+                    return NULL;
+                }
+                if (port == base && tries == 0)
+                    lp_log("[menu] port %d busy, waiting for the old instance to let go", port);
 #ifdef __PROSPERO__
-                if (tries == 4)
-                    bl_end_older_instances();
-                else
-                    bl_end_other_copies(); /* still held: whatever holds it is stuck, end it */
+                if (port == base && (tries == 4 || tries == 8))
+                {
+                    lp_log("[menu] port %d still held; ending any stale instance", port);
+                    if (tries == 4)
+                        bl_end_older_instances();
+                    else
+                        bl_end_other_copies(); /* whatever holds it is stuck; try to end it */
+                }
 #endif
+                usleep(500000);
             }
 
-            usleep(500000);
+            if (!ok && port == base)
+                lp_log("[menu] port %d wouldn't free; moving to a spare port so the menu still comes up", base);
         }
+
         if (!ok)
         {
-            lp_log("[menu] could not take port %d after %d tries, errno=%d", lp_web_port, tries, errno);
+            lp_log("[menu] could not take any menu port from %d to %d, errno=%d", base, base + 12, errno);
             close(s);
             return NULL;
         }
-        if (tries)
-            lp_log("[menu] took port %d after %d tr%s", lp_web_port, tries, tries == 1 ? "y" : "ies");
+        if (lp_web_port != base)
+            lp_log("[menu] serving on %d because a stuck copy is holding %d", lp_web_port, base);
+
+        lp_port_write();
     }
 
     while (!*quit)
