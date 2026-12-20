@@ -1,0 +1,14 @@
+# build output
+/output/
+*.o
+*.elf
+# test binaries
+/test/simcon
+/test/app
+/test/skip
+/test/together
+/test/autoload
+/relay/lanparty-relay
+# python
+__pycache__/
+*.pyc

@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lobbyjack — online &amp; LAN play on jailbroken PS5 &amp; PS4</title>
+<meta name="claude:search" content="Landing page for Lobbyjack, an open-source homebrew app that lets jailbroken PS5 and PS4 consoles play online and LAN games together without PSN or a PC. Shows its features, the servers and games it supports, setup steps, a download link and credits. Dark esports-styled one-page site with a cyan-to-purple logo. Built on BetterLAN.">
+<meta name="description" content="Lobbyjack lets jailbroken PS5 and PS4 consoles play online and LAN games together — no PSN, no PC. Relay-only, encrypted rooms, fan-run servers, one-click XeMoNet.">
+<link rel="icon" type="image/png" href="favicon.png">
+<style>
+  :root{
+    --bg:#0a0d16; --panel:#121724; --panel2:#0e1320; --ink:#eaf1fb; --dim:#9fb0c9;
+    --line:rgba(120,160,220,.16); --cyan:#39d0ff; --purple:#a855f7; --magenta:#d946ef;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font:16px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    -webkit-font-smoothing:antialiased;
+    background-image:
+      radial-gradient(900px 600px at 15% -5%, rgba(57,208,255,.14), transparent 60%),
+      radial-gradient(900px 600px at 95% 0%, rgba(168,85,247,.16), transparent 55%);
+    background-attachment:fixed;
+  }
+  a{color:var(--cyan); text-decoration:none}
+  a:hover{text-decoration:underline}
+  .wrap{max-width:1040px; margin:0 auto; padding:0 20px}
+  .grad{background:linear-gradient(100deg,var(--cyan),var(--purple) 70%,var(--magenta));
+    -webkit-background-clip:text; background-clip:text; color:transparent}
+
+  /* nav */
+  nav{position:sticky; top:0; z-index:10; backdrop-filter:blur(10px);
+    background:rgba(10,13,22,.72); border-bottom:1px solid var(--line)}
+  nav .wrap{display:flex; align-items:center; gap:18px; height:60px}
+  nav img{height:26px}
+  nav .links{margin-left:auto; display:flex; gap:22px; font-size:.95rem}
+  nav .links a{color:var(--dim)} nav .links a:hover{color:var(--ink); text-decoration:none}
+  @media(max-width:640px){ nav .links{display:none} }
+
+  /* hero */
+  header.hero{padding:70px 0 40px; text-align:center}
+  header.hero img.word{width:min(560px,82vw); filter:drop-shadow(0 8px 40px rgba(80,180,255,.25))}
+  header.hero p.tag{font-size:1.3rem; color:var(--ink); margin:22px auto 6px; max-width:620px; font-weight:500}
+  header.hero p.sub{color:var(--dim); max-width:600px; margin:0 auto 26px}
+  .cta{display:flex; gap:14px; justify-content:center; flex-wrap:wrap}
+  .btn{display:inline-block; padding:12px 22px; border-radius:12px; font-weight:600; font-size:.98rem}
+  .btn.primary{color:#07111f; background:linear-gradient(100deg,var(--cyan),var(--purple));}
+  .btn.primary:hover{text-decoration:none; filter:brightness(1.07)}
+  .btn.ghost{color:var(--ink); border:1px solid var(--line); background:rgba(255,255,255,.03)}
+  .btn.ghost:hover{text-decoration:none; border-color:rgba(120,160,220,.4)}
+  .badgewrap{margin:46px auto 0; width:min(300px,62vw)}
+  .badgewrap img{width:100%; filter:drop-shadow(0 20px 60px rgba(120,60,220,.3))}
+
+  section{padding:52px 0}
+  h2{font-size:1.7rem; margin:0 0 6px; letter-spacing:-.01em}
+  .lead{color:var(--dim); margin:0 0 28px; max-width:640px}
+
+  .grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(250px,1fr)); gap:16px}
+  .card{background:linear-gradient(180deg,var(--panel),var(--panel2)); border:1px solid var(--line);
+    border-radius:16px; padding:20px}
+  .card h3{margin:0 0 6px; font-size:1.08rem}
+  .card p{margin:0; color:var(--dim); font-size:.95rem}
+  .card .ic{font-size:1.4rem; margin-bottom:10px; display:block}
+
+  .split{display:grid; grid-template-columns:1.2fr 1fr; gap:34px; align-items:start}
+  @media(max-width:760px){ .split{grid-template-columns:1fr} }
+
+  ol.steps{counter-reset:s; list-style:none; padding:0; margin:0}
+  ol.steps li{position:relative; padding:14px 0 14px 54px; border-bottom:1px solid var(--line)}
+  ol.steps li:last-child{border-bottom:0}
+  ol.steps li::before{counter-increment:s; content:counter(s);
+    position:absolute; left:0; top:12px; width:34px; height:34px; border-radius:50%;
+    display:grid; place-items:center; font-weight:700; color:#07111f;
+    background:linear-gradient(100deg,var(--cyan),var(--purple))}
+  ol.steps b{color:var(--ink)}
+  ol.steps p{margin:4px 0 0; color:var(--dim); font-size:.95rem}
+
+  table.sup{width:100%; border-collapse:collapse; font-size:.95rem}
+  table.sup td{padding:11px 12px; border-bottom:1px solid var(--line); vertical-align:top}
+  table.sup td:first-child{color:var(--ink); font-weight:600; white-space:nowrap; width:36%}
+  table.sup td:last-child{color:var(--dim)}
+
+  .note{background:rgba(255,200,80,.06); border:1px solid rgba(255,200,80,.25);
+    border-radius:14px; padding:18px 20px; color:var(--dim)}
+  .note b{color:#ffd77a}
+
+  .creds{columns:2; column-gap:34px; color:var(--dim); font-size:.95rem}
+  .creds p{margin:0 0 10px; break-inside:avoid}
+  .creds b{color:var(--ink)}
+  @media(max-width:600px){ .creds{columns:1} }
+
+  footer{border-top:1px solid var(--line); padding:34px 0 60px; color:var(--dim); text-align:center; font-size:.92rem}
+  footer .grad{font-weight:700}
+  .ph{color:var(--purple)} /* placeholder marker */
+</style>
+</head>
+<body>
+
+<nav><div class="wrap">
+  <img src="wordmark.png" alt="Lobbyjack">
+  <div class="links">
+    <a href="#features">Features</a>
+    <a href="#play">What you can play</a>
+    <a href="#setup">Setup</a>
+    <a href="#get">Download</a>
+    <a href="#credits">Credits</a>
+  </div>
+</div></nav>
+
+<header class="hero"><div class="wrap">
+  <img class="word" src="wordmark.png" alt="Lobbyjack">
+  <p class="tag">Play online &amp; LAN together on jailbroken PS5 &amp; PS4 — <span class="grad">no PSN, no PC</span>.</p>
+  <p class="sub">A relay-only party &amp; lobby system for homebrew-enabled consoles. Encrypted rooms, fan-run game servers, and one-click XeMoNet — built on BetterLAN by ItsJokerZz.</p>
+  <div class="cta">
+    <a class="btn primary" href="https://github.com/el3y/Lobbyjack/releases">Download latest</a>
+    <a class="btn ghost" href="https://github.com/el3y/Lobbyjack">View on GitHub</a>
+    <a class="btn ghost" href="#setup">How it works</a>
+  </div>
+  <div class="badgewrap"><img src="badge.png" alt="Lobbyjack badge"></div>
+</div></header>
+
+<section id="features"><div class="wrap">
+  <h2>What it does</h2>
+  <p class="lead">Everything you need to get a crew into the same game again — rooms, servers, friends and emulators — without a PC in the middle or an address on show.</p>
+  <div class="grid">
+    <div class="card"><span class="ic">🛡️</span><h3>Relay-only, encrypted</h3><p>All traffic goes through a relay. Consoles never learn each other's addresses, and every link is encrypted. The relay sees only a nickname, game and ping.</p></div>
+    <div class="card"><span class="ic">🚪</span><h3>Rooms</h3><p>Public list, private rooms, passwords, kick and ban. Open a browser menu on your home network to run it.</p></div>
+    <div class="card"><span class="ic">🎮</span><h3>PC server browser</h3><p>Live public servers for Call of Duty: Ghosts &amp; Advanced Warfare (via CoD-x) and Quake III Arena — join with one press, no relay needed.</p></div>
+    <div class="card"><span class="ic">🌐</span><h3>XeMoNet, one click</h3><p>70+ PS4 games back online on fan-run servers. Lobbyjack finds the plugin, switches it on for that game, launches it, and turns it off again afterwards.</p></div>
+    <div class="card"><span class="ic">🕹️</span><h3>Own-server games</h3><p>Fortnite (EZFN), GTA V (Los Santos Online) and Minecraft PS4 (Nightfall) — shown with whether they're installed and the version fits.</p></div>
+    <div class="card"><span class="ic">👥</span><h3>Friends, peer-to-peer</h3><p>One player hosts their own one-room relay with a fresh key each time, and sends a friend code — no shared server required.</p></div>
+    <div class="card"><span class="ic">💾</span><h3>Emulator rooms</h3><p>Live rooms for Switch (Playtendoh), RetroArch netplay and Xbox 360 (Xenia), pulled from the lists those projects publish.</p></div>
+    <div class="card"><span class="ic">💬</span><h3>Messages &amp; invites</h3><p>In Friends rooms, write to each other and send invites to public servers — encrypted, in memory only, never through a public relay.</p></div>
+    <div class="card"><span class="ic">🎨</span><h3>Themes, icons &amp; pictures</h3><p>Eight themes, 16 icons in 10 colours, and your own picture (shared only in Friends rooms, as plain 120×120 pixels).</p></div>
+    <div class="card"><span class="ic">📺</span><h3>On-TV menu &amp; overlay</h3><p>The console's own browser shows the menu over or beside a game, so nothing is injected into the game itself.</p></div>
+    <div class="card"><span class="ic">⚡</span><h3>Straight to multiplayer</h3><p>For Ghosts &amp; Advanced Warfare, Lobbyjack jumps the game straight into the multiplayer program for the server you picked.</p></div>
+    <div class="card"><span class="ic">🔒</span><h3>Private by design</h3><p>No PSN name, MAC, firmware or LAN address shared. No remote log requests and no live log port.</p></div>
+    <div class="card"><span class="ic">🔄</span><h3>Update check</h3><p>On boot, Lobbyjack tells you if a newer release is out — it never downloads or installs anything, so you stay in control.</p></div>
+  </div>
+</div></section>
+
+<section id="play" style="background:rgba(255,255,255,.015); border-top:1px solid var(--line); border-bottom:1px solid var(--line)"><div class="wrap">
+  <h2>What you can play</h2>
+  <p class="lead">Lobbyjack doesn't host games itself — it finds servers and rooms and hands you the join. You need the game, and everyone needs the same version.</p>
+  <table class="sup">
+    <tr><td>PC servers</td><td>Call of Duty: Ghosts &amp; Advanced Warfare (CoD-x), Quake III Arena (PS5_Quake3e). No relay or PSN.</td></tr>
+    <tr><td>Black Ops / Black Ops II</td><td>GSC co-op &amp; zombies via DeadOps, loaded with the game.</td></tr>
+    <tr><td>XeMoNet</td><td>70+ PS4 titles back online on XeMoisties' fan-run servers, launched straight from the XeMoNet tab. <b>Confirmed playing online on PS5:</b> Ghost Recon Wildlands, Red Dead Redemption 2, Resident Evil 5, Resident Evil Revelations, Injustice.</td></tr>
+    <tr><td>Own servers</td><td>Fortnite (EZFN), GTA V (Los Santos Online), Minecraft PS4 Edition (Nightfall).</td></tr>
+    <tr><td>PSXNet</td><td>GTA VI lobbies on a separate private network.</td></tr>
+    <tr><td>Emulator rooms</td><td>Switch (Playtendoh), RetroArch netplay, Xbox 360 (Xenia).</td></tr>
+    <tr><td>Classic LAN</td><td>LAN-capable PS4/PS5 games over the internet through the relay, addresses hidden.</td></tr>
+  </table>
+</div></section>
+
+<section id="setup"><div class="wrap">
+  <div class="split">
+    <div>
+      <h2>Getting started</h2>
+      <p class="lead">Lobbyjack runs on a homebrew-enabled console. The home-screen program is PS5-only; PS4 runs the background part with the menu in a browser.</p>
+      <ol class="steps">
+        <li><b>Enable homebrew</b><p>nexHEN plus ShadowMountPlus — ShadowMountPlus adds the Lobbyjack tile to the home screen.</p></li>
+        <li><b>Install</b><p>Copy the <code>PPSA98510</code> folder to <code>/data/homebrew/</code> and let ShadowMountPlus add its tile.</p></li>
+        <li><b>Open Lobbyjack</b><p>Launch it from the home screen. It starts its own background part — nothing else to run first.</p></li>
+        <li><b>Join the fun</b><p>Paste your relay's connection code and create or join a room, or pick a server / XeMoNet game and press play.</p></li>
+      </ol>
+      <p style="margin-top:14px">New to homebrew? The <a href="https://github.com/el3y/Lobbyjack/blob/main/INSTALL.md">full install guide</a> walks through every step from scratch.</p>
+    </div>
+    <div>
+      <h2 id="get">Download</h2>
+      <p class="lead">Grab the latest release pack — it includes the PS5 program, the PS4 payload, the bundled plugins, a how-to and the full source.</p>
+      <p><a class="btn primary" href="https://github.com/el3y/Lobbyjack/releases">Releases on GitHub</a></p>
+      <div class="note" style="margin-top:22px">
+        <p style="margin:0 0 8px"><b>Early test.</b> Lobbyjack is in active development and homebrew carries risk. A few things to know:</p>
+        <p style="margin:0">Whoever runs a relay can see players' addresses (it writes none down). Lobbyjack can't fix security holes in a game — only play with strangers if you accept that. Going through a relay adds a little lag.</p>
+      </div>
+    </div>
+  </div>
+</div></section>
+
+<section id="credits" style="background:rgba(255,255,255,.015); border-top:1px solid var(--line)"><div class="wrap">
+  <h2>Built on great work</h2>
+  <p class="lead">Lobbyjack stands on a lot of shoulders. The big one: <b>BetterLAN by ItsJokerZz</b>, which does the hard part — catching a game's LAN traffic and handing other players' traffic back to it.</p>
+  <div class="creds">
+    <p><b>BetterLAN, nexHEN, CoD-x, DeadOps</b> — ItsJokerZz. Lobbyjack is a changed version of BetterLAN and works with the rest.</p>
+    <p><b>XeMoNet</b> — XeMoisties' fan-run servers and plugin for PS4 games.</p>
+    <p><b>lib-ptrace &amp; elfldr</b> — John Törnblom; the PS5 payload SDK too.</p>
+    <p><b>PSXNet</b> — the psxnet contributors.</p>
+    <p><b>ShadowMountPlus</b> — drakmor. <b>kstuff</b> — EchoStretch &amp; sleirsgoevy.</p>
+    <p><b>PS5_Quake3e</b> — griches. <b>Playtendoh</b> — premohq.</p>
+    <p><b>Monocypher</b> — Loup Vaillant (encryption). <b>Inter</b> — the Inter Project Authors (lettering).</p>
+    <p>Thought up, directed and tested by <b>El3y</b>.</p>
+  </div>
+</div></section>
+
+<footer><div class="wrap">
+  <p><span class="grad">Lobbyjack</span> by El3y — free software under <a href="https://github.com/el3y/Lobbyjack/blob/main/LICENSE">GPL-3.0-or-later</a>, built on BetterLAN by ItsJokerZz.</p>
+  <p style="margin-top:6px">Use, change and share it freely — just keep the credit. Not affiliated with Sony or any game's publisher.</p>
+</div></footer>
+
+</body>
+</html>

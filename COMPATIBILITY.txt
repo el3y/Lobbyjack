@@ -1,0 +1,51 @@
+Lobbyjack — game compatibility
+==============================
+What's confirmed, what's known, and where it's still rough. Online play on a
+jailbroken PS5 with no PSN, through XeMoNet / PSXNet / ElysiumNet / LAN relay.
+
+XeMoNet (PS5, one-click from Lobbyjack)
+---------------------------------------
+Tested working online, end to end, on real PS5 hardware (Dec 2026):
+  - Ghost Recon Wildlands      playing online with other players
+  - Red Dead Redemption 2      online, through to RDR Online character select
+  - Resident Evil 5            online
+  - Resident Evil Revelations  online
+  - Injustice                  online
+These are "big" games: they load slowly enough that Lobbyjack's freeze-widen
+catches them cleanly before their first system call.
+
+Officially supported by XeMoisties on PS5:
+  - GTA V  (the headline PS5 title; test this as the main online trial)
+
+Still rough — fast-loading games:
+  - Riptide GP                 connects, then crashes (SYSTEM_XO_VIOLATION)
+    Reason: it loads almost instantly, reaching its own code before the widen
+    lands. 0.9.20-rc3+ tightens the freeze cycle to try to beat it; pending a
+    hardware re-test. If a fast game still crashes, that's the timing to tune.
+
+PSXNet (GTA VI, separate private network)
+-----------------------------------------
+Put PSXNet's psxnet.elf in /data/nexHEN/payloads. Open lobbies show in Lobbyjack
+(and now in the in-game overlay); PSXNet itself picks the lobby you land in.
+Lobbyjack only asks it for the lobby list over its local adapter (127.0.0.1:19050).
+
+ElysiumNet (PS4 games, mostly)
+------------------------------
+Separate service + account (elysiumnet.live). Lobbyjack starts the shell; built
+but NOT yet hardware-tested. Their supported list (from ElysiumNet, can change):
+  Black Ops 1/2/3, Among Us, Rocket League, Minecraft, CarX,
+  Plants vs. Zombies GW 1 & 2, Rainbow Six Siege, FIFA 16 & 22,
+  Advanced Warfare, Ghosts.
+Note: no GTA V on ElysiumNet — GTA V is a XeMoNet title.
+
+LAN relay + Friends P2P
+-----------------------
+Games with real LAN/system-link play, and the CoD-x server browser titles
+(Ghosts, Advanced Warfare). These don't need any external account.
+
+Rule of thumb
+-------------
+Big, slow-loading games catch cleanly. Very fast-loading games fight the widen
+timing. If you hit a crash right after "online", grab the LANParty.log lines
+"[allow] caught ..." and "[allow] freeze ..." — the gap between them shows how
+close the race was.

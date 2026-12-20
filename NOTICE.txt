@@ -1,0 +1,58 @@
+Lobbyjack
+Copyright (C) 2026 El3y and Lobbyjack contributors
+
+You may use, change and share Lobbyjack for free, as long as you credit El3y.
+
+In full: Lobbyjack is free software under the GNU General Public License,
+version 3 or (at your option) any later version. See LICENSE. As that licence
+allows in section 7(b), this term is added: copies and changed versions must
+keep this credit, in this file and on the program's Thanks screen:
+
+    Lobbyjack by El3y
+
+The licence also asks anyone who shares a changed version to say that they
+changed it and to share its source code under the same licence. There is no
+warranty.
+
+
+Lobbyjack is built on other people's work. Keep these too:
+
+BetterLAN
+    Copyright (C) 2026 ItsJokerZz. GPL-3.0-or-later. Lobbyjack is a changed
+    version of it, first changed in December 2026. The added term above covers
+    El3y's and Lobbyjack's own work, not BetterLAN's.
+
+CoD-x and DeadOps
+    Copyright (C) 2026 ItsJokerZz. CoD-x is GPL-3.0-or-later and DeadOps is MIT.
+    The PS5 program comes with both, unchanged, in assets/plugins. Their licences
+    are beside them, with where to get the source code.
+
+PSXNet
+    Copyright (c) 2026 psxnet contributors. MIT licence. Lobbyjack asks it for
+    its room list and starts it. None of its code is in Lobbyjack. If a copy of
+    psxnet.elf came with this one, its own licence files are beside it.
+
+ElysiumNet and ploader
+    ElysiumNet is a separate fan-run service with its own app (elysium-ps5.elf)
+    and its own in-game plugin (ElysiumNet.prx, from each player's account).
+    ploader is ps5-plugin-loader by gst3131, licensed GPL-3.0. None of their
+    code is in Lobbyjack, and neither binary is bundled with it: the player
+    downloads elysium-ps5.elf and ploader.elf from ElysiumNet's own Discord.
+    Lobbyjack only starts the ElysiumNet shell through the ELF loader once the
+    player has put those files in place.
+
+App packaging code (app/native) and the app's display code
+    From PS5_RetroArch by Mihawk and the PS5 native app boilerplate by
+    BlackBearReloaded. GPL-3.0.
+
+lib-ptrace and the way nineS calls a function in another process
+    Copyright (C) 2025 John Tornblom, and ItsJokerZz. GPL-3.0-or-later. In
+    vendor/ptrace, unchanged, and source/skip.c.
+
+Monocypher
+    By Loup Vaillant. BSD-2-Clause or CC0-1.0.
+
+Inter typeface
+    Copyright (c) 2016 The Inter Project Authors (https://github.com/rsms/inter).
+    SIL Open Font License 1.1, https://openfontlicense.org. The letters in
+    assets/art.bin are drawn from it.
