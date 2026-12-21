@@ -465,11 +465,13 @@ static void build_emus(void)
         if (total == -1)
             snprintf(head, sizeof head, "Checking rpcs3.net...");
         else if (total < 0)
-            snprintf(head, sizeof head, "Can't reach rpcs3.net now");
+            snprintf(head, sizeof head, "Live counts at rpcs3.net/rpcn");
         else
             snprintf(head, sizeof head, "%d player%s online now", total, total == 1 ? "" : "s");
 
-        starts(info("RPCN players", head, I_GLOBE, "Live from rpcs3.net/rpcn: the PS3 games people are playing online through RPCN right now. Set it up with the steps below, then join from the game's own online menu."), "ps3");
+        starts(info("RPCN players", head, I_GLOBE, total >= 0
+            ? "Live from rpcs3.net/rpcn: the PS3 games people are playing online through RPCN right now. Set it up with the steps below, then join from the game's own online menu."
+            : "rpcs3.net blocks the console from reading its live list, so open rpcs3.net/rpcn in a browser to see who's online. Set up RPCN with the steps below, then join from the game's own online menu."), "ps3");
 
         for (const char *g = js_first(js_get(l, "games")); g && nrows < ROWS; g = js_next(g))
         {
