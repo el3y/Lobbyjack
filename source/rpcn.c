@@ -27,6 +27,10 @@ void dbg(const char *fmt, ...);
 #define RPCN_CAP (200 * 1024) /* total + games live in the first ~130KB; headroom for busier days */
 #define RPCN_TTL 60           /* seconds between refreshes */
 #define RPCN_MAX 48           /* most games to list */
+/* rpcs3.net sits behind Cloudflare, which serves a block page to odd user-agents.
+ * A normal browser one gets the real page. Passed as a header so it overwrites
+ * the default agent for this fetch only. */
+#define RPCN_UA "User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
 
 /* Copy the text of one game link into out: drop the tags (the <img>), decode
  * the few HTML entities a title can carry, and squeeze runs of space down. */
@@ -153,7 +157,7 @@ size_t rpcn_parse(const char *html, char *out, size_t size)
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 static char cache[8192] = "{\"total\":-1,\"games\":[]}";
 static char page[RPCN_CAP];
-static time_t fetched;
+static time_t tried;
 static int fetching;
 
 static void *refresh(void *arg)
@@ -163,19 +167,18 @@ static void *refresh(void *arg)
 
     (void)arg;
 
-    got = lp_fetch(RPCN_URL, NULL, page, sizeof page);
+    got = lp_fetch(RPCN_URL, RPCN_UA, page, sizeof page);
 
-    if (got > 0)
+    if (got == 200 && page[0])
     {
         rpcn_parse(page, json, sizeof json);
         pthread_mutex_lock(&lock);
         snprintf(cache, sizeof cache, "%s", json);
-        fetched = time(NULL);
         pthread_mutex_unlock(&lock);
-        dbg("[rpcn] refreshed from rpcs3.net");
+        dbg("[rpcn] refreshed from rpcs3.net: %.48s", json);
     }
     else
-        dbg("[rpcn] couldn't reach rpcs3.net (%d)", got);
+        dbg("[rpcn] rpcs3.net gave status %d (%zu bytes)", got, strlen(page));
 
     pthread_mutex_lock(&lock);
     fetching = 0;
@@ -191,9 +194,10 @@ size_t rpcn_json(char *out, size_t size)
 
     pthread_mutex_lock(&lock);
 
-    if (!fetching && time(NULL) - fetched >= RPCN_TTL)
+    if (!fetching && time(NULL) - tried >= RPCN_TTL)
     {
         fetching = 1;
+        tried = time(NULL); /* back off on failure too, so we don't refetch every poll */
         if (pthread_create(&t, NULL, refresh, NULL) == 0)
             pthread_detach(t);
         else
