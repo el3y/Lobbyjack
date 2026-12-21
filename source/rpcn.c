@@ -27,10 +27,19 @@ void dbg(const char *fmt, ...);
 #define RPCN_CAP (200 * 1024) /* total + games live in the first ~130KB; headroom for busier days */
 #define RPCN_TTL 60           /* seconds between refreshes */
 #define RPCN_MAX 48           /* most games to list */
-/* rpcs3.net sits behind Cloudflare, which serves a block page to odd user-agents.
- * A normal browser one gets the real page. Passed as a header so it overwrites
- * the default agent for this fetch only. */
-#define RPCN_UA "User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+/* rpcs3.net sits behind Cloudflare, which 403s requests that don't look like a
+ * real browser. A user-agent alone isn't enough, so we send the headers a
+ * browser navigating to the page would (no Accept-Encoding, so the reply isn't
+ * compressed). Passed as one CRLF-joined block. */
+#define RPCN_UA \
+    "User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36\r\n" \
+    "Accept: text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8\r\n" \
+    "Accept-Language: en-GB,en;q=0.9\r\n" \
+    "Sec-Fetch-Dest: document\r\n" \
+    "Sec-Fetch-Mode: navigate\r\n" \
+    "Sec-Fetch-Site: none\r\n" \
+    "Sec-Fetch-User: ?1\r\n" \
+    "Upgrade-Insecure-Requests: 1"
 
 /* Copy the text of one game link into out: drop the tags (the <img>), decode
  * the few HTML entities a title can carry, and squeeze runs of space down. */
@@ -178,7 +187,14 @@ static void *refresh(void *arg)
         dbg("[rpcn] refreshed from rpcs3.net: %.48s", json);
     }
     else
+    {
+        /* Mark it unreachable, but only if we don't already have good data to keep. */
+        pthread_mutex_lock(&lock);
+        if (strstr(cache, "\"total\":-"))
+            snprintf(cache, sizeof cache, "{\"total\":-2,\"games\":[]}");
+        pthread_mutex_unlock(&lock);
         dbg("[rpcn] rpcs3.net gave status %d (%zu bytes)", got, strlen(page));
+    }
 
     pthread_mutex_lock(&lock);
     fetching = 0;

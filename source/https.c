@@ -138,13 +138,30 @@ int lp_fetch(const char *url, const char *header, char *out, size_t size)
         set_send(r, 10000000);
         set_recv(r, 15000000);
 
-        if (header)
+        /* "header" may now carry several headers, one per CRLF-separated line. */
+        for (const char *h = header; h && *h; )
         {
-            char name[40];
-            size_t k = strcspn(header, ":");
+            const char *nl = strstr(h, "\r\n");
+            size_t len = nl ? (size_t)(nl - h) : strlen(h);
+            size_t k = 0;
 
-            snprintf(name, sizeof name, "%.*s", (int)k, header);
-            add_header(r, name, header + k + 2, 0);
+            while (k < len && h[k] != ':')
+                k++;
+
+            if (k < len)
+            {
+                char name[48], value[256];
+                size_t v = k + 1;
+
+                while (v < len && (h[v] == ' ' || h[v] == '\t'))
+                    v++;
+
+                snprintf(name, sizeof name, "%.*s", (int)(k < sizeof name ? k : sizeof name - 1), h);
+                snprintf(value, sizeof value, "%.*s", (int)(len - v), h + v);
+                add_header(r, name, value, 0);
+            }
+
+            h = nl ? nl + 2 : NULL;
         }
 
         rc = send_request(r, NULL, 0);

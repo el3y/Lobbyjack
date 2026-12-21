@@ -462,8 +462,10 @@ static void build_emus(void)
         int total = l[0] ? js_int(l, "total") : -1;
         char head[48];
 
-        if (total < 0)
+        if (total == -1)
             snprintf(head, sizeof head, "Checking rpcs3.net...");
+        else if (total < 0)
+            snprintf(head, sizeof head, "Can't reach rpcs3.net now");
         else
             snprintf(head, sizeof head, "%d player%s online now", total, total == 1 ? "" : "s");
 
