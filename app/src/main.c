@@ -458,10 +458,35 @@ static void build_emus(void)
 
     if (e == 3)
     {
-        starts(info("1. Install PS5SX3", "", I_CHIP, "It's the PS3 emulator for PS5 with online play. You need your own PS3 system file and games."), "ps3");
+        const char *l = strcmp(net_list_id, "n:") ? "" : net_list;
+        int total = l[0] ? js_int(l, "total") : -1;
+        char head[48];
+
+        if (total < 0)
+            snprintf(head, sizeof head, "Checking rpcs3.net...");
+        else
+            snprintf(head, sizeof head, "%d player%s online now", total, total == 1 ? "" : "s");
+
+        starts(info("RPCN players", head, I_GLOBE, "Live from rpcs3.net/rpcn: the PS3 games people are playing online through RPCN right now. Set it up with the steps below, then join from the game's own online menu."), "ps3");
+
+        for (const char *g = js_first(js_get(l, "games")); g && nrows < ROWS; g = js_next(g))
+        {
+            char name[72], right[16];
+            int on = js_int(g, "online");
+
+            js_text(g, "name", name, sizeof name);
+
+            if (!name[0])
+                continue;
+
+            snprintf(right, sizeof right, "%d online", on);
+            info(name, right, -1, "People are in this game's online right now. Join from its own online menu inside PS5SX3.");
+        }
+
+        info("1. Install PS5SX3", "", I_CHIP, "It's the PS3 emulator for PS5 with online play. You need your own PS3 system file and games.");
         info("2. Add the online settings", "", I_COG, "Get ps5sx3-rpcn-configs by Lucidic15 on GitHub. Copy the files for your games into PS5SX3's game_configs folder.\n\nThey cover 681 games.");
         info("3. Make a free RPCN account", "", I_PEOPLE, "Sign in to it inside PS5SX3, on the official server.\n\nNever use your PSN password.");
-        info("4. Use the game's online menu", "", I_PAD, "Its rooms are listed there.\n\nRPCN only shows rooms to people signed in inside the emulator, so they can't be listed here.\n\nrpcs3.net/rpcn shows which games have players now.");
+        info("4. Use the game's online menu", "", I_PAD, "Its rooms are listed there.\n\nRPCN only shows rooms to people signed in inside the emulator, so they can't be listed here.");
         return;
     }
 
@@ -1053,6 +1078,8 @@ static const char *watched(void)
         else
             snprintf(id, sizeof id, "s:%s", game_ids[sub[GAMES]]);
     }
+    else if (tab == EMUS && sub[EMUS] == 3)
+        snprintf(id, sizeof id, "n:"); /* PS3: live RPCN player stats */
     else if (tab == EMUS && emu_ids[sub[EMUS]][0])
         snprintf(id, sizeof id, "r:%s", emu_ids[sub[EMUS]]);
     else if (tab == XEMONET)

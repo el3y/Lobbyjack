@@ -639,7 +639,7 @@ static void *work(void *unused)
         {
             char path[40];
 
-            snprintf(path, sizeof path, id[0] == 's' ? "servers?game=%s" : id[0] == 'p' ? "psxnet%s" : id[0] == 'l' ? "lan%s" : id[0] == 'o' ? "online%s" : "rooms?which=%s", id + 2);
+            snprintf(path, sizeof path, id[0] == 's' ? "servers?game=%s" : id[0] == 'p' ? "psxnet%s" : id[0] == 'l' ? "lan%s" : id[0] == 'o' ? "online%s" : id[0] == 'n' ? "rpcn%s" : "rooms?which=%s", id + 2);
 
             if (ask(path, NULL, page, sizeof page) == 200)
             {

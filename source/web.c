@@ -24,6 +24,7 @@
 #pragma weak lp_show_menu
 #include "lanlist.h"
 #include "psxnet.h"
+#include "rpcn.h"
 
 #ifdef __PROSPERO__
 /* Defined in process.c; declared here directly so this file doesn't pull in the payload-only
@@ -442,6 +443,12 @@ static void serve(int c)
     else if (!strncmp(req, "GET /api/psxnet ", 16))
     {
         size_t k = px_json(json, sizeof json);
+
+        reply(c, k ? "200 OK" : "500 Error", "application/json", json, k);
+    }
+    else if (!strncmp(req, "GET /api/rpcn ", 14))
+    {
+        size_t k = rpcn_json(json, sizeof json);
 
         reply(c, k ? "200 OK" : "500 Error", "application/json", json, k);
     }
