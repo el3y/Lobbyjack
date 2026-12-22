@@ -268,6 +268,7 @@ static void build_setup(void)
 {
     /* icon, name, what it's for, what to do, which QR code */
     static const struct { const char *name, *status, *detail; int qr; } s[] = {
+        {"Block Sony first", "Important", "Going online on a jailbroken console can get it banned by Sony - consoles have been banned just for connecting. Before you use any online feature, stop yours from reaching Sony's servers.\n\nBest: run Pi-hole or AdGuard on your network with a PSN blocklist (github.com/djdarien/ps4updateblock, covers PS4 and PS5) and set the console's DNS to it in Settings, Network.\n\nSimpler: set DNS manually to a community PSN-block resolver, e.g. Primary 62.210.38.117, Secondary 0.0.0.0 - check it still works first, a dead one causes NW-31297-2 errors.\n\nThis doesn't affect XeMoNet, Los Santos Online, RPCN or the other fan servers - they use their own servers, not Sony's.", 0},
         {"1. CoD-x and DeadOps", "Included", "For Ghosts, Advanced Warfare, Black Ops and Black Ops II.\n\nNothing to do. Lobbyjack copies them to nexHEN when a game needs them. No account needed.", 0},
         {"2. XeMoNet", "Free account", "Sign in with Discord for your own key and XeMo.prx. Put the .prx on a USB stick or in /data/nexHEN/plugins. Never share the key.", 1},
         {"3. EZFN", "Free account", "For Fortnite 7.40, update 2.02. Make the account, then sign in inside the game. No plugin needed.", 2},
@@ -278,7 +279,7 @@ static void build_setup(void)
         {"No account needed", "", "Friends rooms, Ghosts, Advanced Warfare, Quake III, RetroArch, Dreamcast and the Recomp games.\n\nUse a new password for every account, and never your PSN one.", 0}};
 
     for (size_t i = 0; i < sizeof s / sizeof *s; i++)
-        info(s[i].name, s[i].status, s[i].qr ? I_GLOBE : I_PAD, s[i].detail)->qr = s[i].qr;
+        info(s[i].name, s[i].status, i == 0 ? I_WARN : s[i].qr ? I_GLOBE : I_PAD, s[i].detail)->qr = s[i].qr;
 
     snprintf(foot, sizeof foot, "Scan a code with your phone's camera to open the site. Do each one once.");
 }
