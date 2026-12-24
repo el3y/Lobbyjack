@@ -1,0 +1,84 @@
+# Changelog
+
+All notable changes to Lobbyjack. Newest first. Versions are the `VERSION`
+file / `LP_RELEASE`, matching the git tags.
+
+## 0.9.47
+- In-app log viewer: **Settings → View log** shows the most recent activity on
+  the console, and `http://<console-ip>:9040/log` serves the full log as plain
+  text you can copy from a phone browser (LAN-only). New payload routes
+  `GET /api/logtail` and `GET /log`.
+- Continuous integration: `ci.yml` runs the full test suite and builds the
+  payload on every push and pull request; `release.yml` publishes a GitHub
+  Release when a `v*` tag is pushed.
+
+## 0.9.46
+- Modern Warfare Remastered: query its master with H1-Mod protocol **2** (the
+  value its own client uses), so the live server list fills instead of coming
+  back empty.
+
+## 0.9.45
+- Modern Warfare Remastered: point the server list at its real master,
+  `h1.auroramod.dev` (with `master.ezz.lol` fallbacks), instead of AlterWare,
+  which only hosts Ghosts and Advanced Warfare.
+
+## 0.9.44
+- Call of Duty moves to its own **CoD-x** tab (first in the bar), and
+  **Modern Warfare Remastered (H1)** joins Ghosts and Advanced Warfare there.
+  The updated CoD-x.sprx is bundled.
+
+## 0.9.43
+- Online play: warn to block Sony's servers with a DNS before going online, on
+  the Setup screen and in the how-to.
+
+## 0.9.42
+- PS3 tab: when the live RPCN list can't be reached, the tab reads as
+  intentional and points to rpcs3.net/rpcn rather than looking broken.
+
+## 0.9.41
+- RPCN: send full browser headers against Cloudflare; keep an honest fallback
+  when the console still can't read the list.
+
+## 0.9.40
+- RPCN fetch: browser user-agent and honest status logging.
+
+## 0.9.39
+- Live RPCN player stats in the PS3 tab.
+
+## 0.9.38
+- Los Santos Online (GTA V) gets its own tab; firmware 1.57 supported; setup
+  points at the Los Santos Online PS4 install app.
+
+## 0.9.37
+- Los Santos Online (GTA V) wired in as a managed network.
+
+## 0.9.36
+- Menu hide list (`/data/LANParty/hidden.txt`): take crashing games out of the
+  XeMoNet menu without a rebuild.
+
+## 0.9.35
+- Give kstuff a head start on fast games, to dodge the execute-only page crash.
+
+## 0.9.34
+- Serve the menu on a spare port when a stuck copy is holding 9040.
+
+## 0.9.33
+- Add a Buy Me a Coffee support link.
+
+## 0.9.32
+- Combine the app-side game cleanup and logging with the stuck-copy transport
+  fix.
+
+## 0.9.31
+- Recover when a crashed game leaves Lobbyjack stuck on "Starting".
+- Do per-game plugin cleanup in the app, and log why the payload won't come
+  back.
+
+## 0.9.30
+- Accept a payload on the same major.minor line, so an app/payload patch-level
+  skew no longer hard-locks the app into a restart loop.
+
+## 0.9.29
+- Initial public version, built on [BetterLAN](https://github.com/ItsJokerZz/BetterLAN-Client):
+  all traffic through an authenticated, encrypted relay so consoles never learn
+  each other's addresses; public/private rooms with passwords, kick and ban.

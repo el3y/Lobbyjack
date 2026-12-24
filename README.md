@@ -5,6 +5,7 @@
 <p align="center"><b>Play online &amp; LAN on a jailbroken PS5 or PS4 — no PSN, no PC.</b></p>
 
 <p align="center">
+  <img alt="CI" src="https://github.com/el3y/Lobbyjack/actions/workflows/ci.yml/badge.svg">
   <img alt="license" src="https://img.shields.io/badge/license-GPL--3.0--or--later-6aa9ff">
   <img alt="status" src="https://img.shields.io/badge/status-early%20test-9f7aea">
   <img alt="platform" src="https://img.shields.io/badge/platform-PS5%20%7C%20PS4-39d0ff">
@@ -18,7 +19,7 @@ Play LAN games over the internet on a jailbroken PS5 or PS4, without other playe
 
 Lobbyjack is built on [BetterLAN](https://github.com/ItsJokerZz/BetterLAN-Client) by ItsJokerZz, which does the hard part: catching a game's LAN traffic and handing other players' traffic back to it. This version changes how consoles connect to each other.
 
-**Status: 0.9.19, early test.** Fixes the payload pile-up (the app now waits for an autoloaded payload instead of stacking copies that killed the plugin widen/watch mid-launch) and makes the plugin-rule cleanup bulletproof: opening Lobbyjack always switches off a rule left stuck by a crash or dropped session.
+**Status: 0.9.47, early test.** Modern Warfare Remastered joins Ghosts and Advanced Warfare on their own CoD-x tab with live public servers. Settings has a **View log** row (and a browser-copyable full log) to make bug reports easy, and every push now runs the full test suite and a payload build in CI. See [CHANGELOG.md](CHANGELOG.md) for the full history.
 
 ## What's different from BetterLAN
 
@@ -81,16 +82,16 @@ Settings are in `/data/LANParty/config.ini` and the log is `/data/LANParty/LANPa
 
 ## PC servers
 
-**PC servers** in the menu shows live public servers for Call of Duty: Ghosts, Advanced Warfare and Quake III Arena, with a Join button. It needs no relay or PSN. Lobbyjack only finds the server and passes on the join:
+The **CoD-x** tab (first in the bar) and **Games** show live public servers with a Join button. They need no relay or PSN — Lobbyjack only finds the server and passes on the join:
 
-- Ghosts and Advanced Warfare need [CoD-x](https://github.com/ItsJokerZz/CoD-x), with the game at its main menu. Lobbyjack uses CoD-x's own web console on the same console.
-- Quake III Arena needs [PS5_Quake3e](https://github.com/griches/PS5_Quake3e) 1.4.0 or newer. Lobbyjack writes the server to its `cmdline.txt`, and removes it once Quake has started.
+- **Call of Duty**, on the CoD-x tab: **Ghosts**, **Advanced Warfare** and **Modern Warfare Remastered**, each with the game at its main menu. They need [CoD-x](https://github.com/ItsJokerZz/CoD-x), which Lobbyjack loads with the game and talks to over its own on-console web console. Ghosts and Advanced Warfare use [AlterWare](https://alterware.dev)'s public servers; Modern Warfare Remastered uses [Aurora / H1-Mod](https://auroramod.dev)'s.
+- **Quake III Arena**, under Games, needs [PS5_Quake3e](https://github.com/griches/PS5_Quake3e) 1.4.0 or newer. Lobbyjack writes the server to its `cmdline.txt`, and removes it once Quake has started.
 
 The lists come from the same public list servers those games use. Each server you look up or join can see your internet address. The relay doesn't hide it.
 
 ## Online games guide
 
-The menu has tabs: **Games**, **Emulators**, **Recomp**, **Friends**, **LAN rooms**, **Settings** and **Thanks**. On the TV, L2 and R2 move between them.
+The menu has tabs: **CoD-x**, **Games**, **PSXNet**, **XeMoNet**, **Emulators**, **Recomp**, **LAN rooms**, **Game list**, **Friends**, **Settings** and **Thanks**. On the TV, L2 and R2 move between them.
 
 ## Emulator rooms
 
@@ -141,11 +142,17 @@ Lobbyjack asks nexHEN to load CoD-x with Ghosts and Advanced Warfare, and [DeadO
 
 Both are by ItsJokerZz and unchanged. This source code doesn't include them: `app/build.sh` takes the folder from `PLUGINS`.
 
+## Logs and bug reports
+
+Something not connecting? **Settings → View log** shows the most recent activity right on the console. For the full log you can copy and paste into a bug report, open `http://<your-console-ip>:9040/log` in a browser on the same Wi-Fi. The log is also at `/data/LANParty/LANParty.log` (and `.prev` from the run before). None of it leaves your network on its own.
+
 ## Building and testing
 
     PS5_PAYLOAD_SDK=/path/to/ps5-payload-sdk make -f PS5.MK
     make -C relay
     test/run.sh
+
+Every push and pull request runs the full test suite and a payload build in GitHub Actions (`.github/workflows/ci.yml`). Pushing a `v*` tag builds a release (`.github/workflows/release.yml`).
 
 ## Thanks
 
