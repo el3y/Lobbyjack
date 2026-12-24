@@ -1,0 +1,83 @@
+# Publishes a GitHub Release when you push a version tag, e.g.:
+#
+#   git tag v0.9.47
+#   git push origin v0.9.47
+#
+# It runs the test suite, builds the payload, and creates a Release with
+# auto-generated notes and the payload attached. If you set a PACKTOOLS_URL
+# repository secret (a zip holding ps5-native-tool and libc.prx), it also
+# builds the native app and attaches a core zip (payload + app + docs). The
+# third-party nexHEN plugins (CoD-x.sprx, etc.) are never bundled here; add
+# them to the "FULL" download yourself, as their licences ask.
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run the test suite
+        run: bash test/run.sh
+
+      - name: Install the toolchain
+        run: sudo apt-get update && sudo apt-get install -y clang-18 lld-18 wget unzip zip
+
+      - name: Install the PS5 payload SDK
+        run: |
+          wget -q https://github.com/ps5-payload-dev/sdk/releases/latest/download/ps5-payload-sdk.zip
+          sudo unzip -q -d /opt ps5-payload-sdk.zip
+
+      - name: Build the payload
+        env:
+          PS5_PAYLOAD_SDK: /opt/ps5-payload-sdk
+        run: make -f PS5.MK
+
+      - name: Build the app (only if the pack tools are provided)
+        id: app
+        env:
+          PS5_PAYLOAD_SDK: /opt/ps5-payload-sdk
+          PACKTOOLS_URL: ${{ secrets.PACKTOOLS_URL }}
+        run: |
+          if [ -n "$PACKTOOLS_URL" ]; then
+            wget -qO packtools.zip "$PACKTOOLS_URL"
+            mkdir -p packtools && unzip -q packtools.zip -d packtools
+            # the tools may sit in a subfolder of the zip; find them
+            dir=$(dirname "$(find packtools -name ps5-native-tool | head -1)")
+            PS5_PACK_TOOLS="$dir" bash app/build.sh
+            echo "built=yes" >> "$GITHUB_OUTPUT"
+          else
+            echo "No PACKTOOLS_URL secret set - skipping the app build, attaching the payload only."
+            echo "built=no" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Collect the release files
+        run: |
+          ver="${GITHUB_REF_NAME#v}"
+          mkdir -p dist
+          cp output/lanparty-ps5.elf "dist/lanparty-ps5.elf"
+          if [ "${{ steps.app.outputs.built }}" = "yes" ]; then
+            root="Lobbyjack $ver"
+            mkdir -p "$root/1 PS5"
+            cp -r output/PPSA98510 "$root/1 PS5/"
+            cp output/lanparty-ps5.elf "$root/1 PS5/"
+            for f in HOW-TO.html INSTALL.md COMPATIBILITY.txt LICENSE NOTICE.txt; do
+              [ -f "$f" ] && cp "$f" "$root/"
+            done
+            zip -rq "dist/Lobbyjack-$ver-core.zip" "$root"
+          fi
+          ls -l dist
+
+      - name: Publish the release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: dist/*

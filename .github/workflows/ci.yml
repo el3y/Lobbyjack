@@ -1,0 +1,45 @@
+# Builds and tests Lobbyjack on every push and pull request.
+#
+#   test     - runs the whole test suite (host gcc + python, no PS5 SDK needed).
+#              This is the gate: a red run here means something is broken.
+#   payload  - installs the PS5 payload SDK and compiles the payload, so a build
+#              break is caught before release. The compiled ELF is kept as an
+#              artifact you can download from the run.
+#
+# The native app (eboot) build isn't run here: it needs the third-party pack
+# tools, which aren't in this repo. The payload build and the full test suite
+# already cover the code that changes most. release.yml builds the app when a
+# tag is pushed and the PACKTOOLS_URL secret is set.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run the test suite
+        run: bash test/run.sh
+
+  payload:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the toolchain
+        run: sudo apt-get update && sudo apt-get install -y clang-18 lld-18 wget unzip
+      - name: Install the PS5 payload SDK
+        run: |
+          wget -q https://github.com/ps5-payload-dev/sdk/releases/latest/download/ps5-payload-sdk.zip
+          sudo unzip -q -d /opt ps5-payload-sdk.zip
+      - name: Build the payload
+        env:
+          PS5_PAYLOAD_SDK: /opt/ps5-payload-sdk
+        run: make -f PS5.MK
+      - name: Keep the compiled payload
+        uses: actions/upload-artifact@v4
+        with:
+          name: lanparty-ps5-elf
+          path: output/lanparty-ps5.elf
