@@ -12,6 +12,7 @@ extern pthread_mutex_t net_lock;
 /* Read these with net_lock held. Each is the payload's own JSON. */
 extern char net_state[32768], net_friends[512], net_address[20], net_list[32768];
 extern char net_list_id[12];
+extern char net_log[4096];
 extern int net_link;
 extern volatile unsigned net_changes;
 
@@ -21,6 +22,8 @@ const uint16_t *net_picture(const char *stamp);
 void net_start(void);
 /* What to keep reading: "s:iw6" for servers, "r:nx" for rooms, "p:" for PSXNet, "l:" for the list of LAN games, "o:" for games with their own servers, or "". */
 void net_watch(const char *id, int refresh);
+/* Turn on while the Settings tab is open: work() then keeps net_log fresh with the payload's log. */
+void net_log_watch(int on);
 /* body is already encoded with net_field. kind comes back in net_result. */
 void net_post(int kind, const char *what, const char *body);
 void net_field(char *body, size_t size, const char *name, const char *value);

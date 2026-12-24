@@ -1038,6 +1038,30 @@ static void build_settings(void)
     if (js_int(net_state, "relay"))
         act(info("Relay", js_int(net_state, "online") ? "Connected" : "Not connected", I_HOME, "The server LAN rooms go through."), RELAY, "Change relay");
 
+    {
+        /* A quick look at the payload's recent log, and where to read the full copyable log.
+         * net_log is kept fresh by work() while this tab is open; net_lock is already held here. */
+        struct row *r = info("View log", net_log[0] ? "Recent activity" : "Nothing yet", I_COG, "");
+        int h = snprintf(r->detail, sizeof r->detail,
+                         "The most recent activity, newest at the bottom. Handy if something won't connect.%s%s%s\n\n",
+                         place[0] ? "\n\nFor the full log you can copy, open this on a phone on the same Wi-Fi:\n" : "",
+                         place[0] ? place : "", place[0] ? "/log" : "");
+        const char *tail = net_log;
+        size_t ln = strlen(net_log), room = sizeof r->detail - (size_t)h - 1;
+
+        if (ln > room) /* show the newest part that fits, starting at a line boundary */
+        {
+            tail += ln - room;
+
+            const char *nl = strchr(tail, '\n');
+
+            if (nl)
+                tail = nl + 1;
+        }
+
+        snprintf(r->detail + h, sizeof r->detail - (size_t)h, "%s", net_log[0] ? tail : "Nothing logged yet. Start something and it'll show up here.");
+    }
+
     info("Version", LP_RELEASE, I_COG, "Lobbyjack is free software.\n\nAnyone may use, change and share it, as long as they keep the credit to El3y, say what they changed, and share their version's source under the same licence, the GNU GPL version 3.");
 }
 
@@ -1133,6 +1157,7 @@ static void build(void)
 
     nrows = busy_list = 0;
     foot[0] = 0;
+    net_log_watch(tab == SETTINGS); /* keep the log fresh only while the Settings tab shows it */
     pthread_mutex_lock(&net_lock);
     js_text(net_state, "nick", nick, sizeof nick);
 

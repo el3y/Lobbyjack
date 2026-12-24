@@ -26,6 +26,8 @@
 
 pthread_mutex_t net_lock = PTHREAD_MUTEX_INITIALIZER;
 char net_state[32768], net_friends[512], net_address[20], net_list[32768], net_list_id[12];
+char net_log[4096]; /* the payload's most recent log lines, for the Settings "View log" row */
+static volatile int want_log; /* set while the Settings tab is open, so work() fetches the log */
 int net_link = LINK_STARTING;
 volatile unsigned net_changes = 1;
 
@@ -493,7 +495,7 @@ static int same_minor(const char *a, const char *b)
 static void *work(void *unused)
 {
     static char page[40000];
-    uint64_t next_state = 0, next_list = 0, sent = 0, first = 0;
+    uint64_t next_state = 0, next_list = 0, next_log = 0, sent = 0, first = 0;
     int sends = 0, checked = 0;
 
     (void)unused;
@@ -635,6 +637,19 @@ static void *work(void *unused)
             next_state = now + 1500;
         }
 
+        if (want_log && now >= next_log)
+        {
+            if (ask("logtail", NULL, page, sizeof page) == 200)
+            {
+                pthread_mutex_lock(&net_lock);
+                snprintf(net_log, sizeof net_log, "%s", page);
+                net_changes++;
+                pthread_mutex_unlock(&net_lock);
+            }
+
+            next_log = now + 2500;
+        }
+
         if (id[0] && now >= next_list)
         {
             char path[40];
@@ -670,6 +685,11 @@ void net_start(void)
 
     if (!pthread_create(&t, NULL, work, NULL))
         pthread_detach(t);
+}
+
+void net_log_watch(int on)
+{
+    want_log = on;
 }
 
 void net_watch(const char *id, int refresh)

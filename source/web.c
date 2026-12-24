@@ -26,6 +26,10 @@
 #include "psxnet.h"
 #include "rpcn.h"
 
+/* In log.c on the payload; the host-side simulator (test/simcon.c) provides its own.
+ * Declared here so web.c needn't pull in log.h (which drags in payload-only headers). */
+size_t log_recent(char *out, size_t cap);
+
 #ifdef __PROSPERO__
 /* Defined in process.c; declared here directly so this file doesn't pull in the payload-only
  * process headers (which the host-side simulator build can't compile). */
@@ -426,6 +430,24 @@ static void serve(int c)
         char *text = logs(&k);
 
         reply(c, text ? "200 OK" : "500 Error", "text/plain", text ? text : "", k);
+        free(text);
+    }
+    else if (!strncmp(req, "GET /api/logtail ", 17) && header(req, "X-LAN-Party"))
+    {
+        /* Just the most recent lines, small enough for the on-console app to show at a glance. */
+        char tail[4000];
+        size_t k = log_recent(tail, sizeof tail);
+
+        reply(c, "200 OK", "text/plain", tail, k);
+    }
+    else if (!strncmp(req, "GET /log ", 9))
+    {
+        /* The full log as plain text, so it can be opened and copied from a phone browser on the
+         * same Wi-Fi. host_ok() already limits this to the console's own LAN address. */
+        size_t k;
+        char *text = logs(&k);
+
+        reply(c, text ? "200 OK" : "500 Error", "text/plain", text ? text : "", text ? k : 0);
         free(text);
     }
     else if (!strncmp(req, "GET /api/lan ", 13))

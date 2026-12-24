@@ -42,4 +42,9 @@ void log_close(void);
 void log_init(void);
 void dbg(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 
+/* Copies the most recent log into out (at most cap-1 bytes, NUL-terminated),
+ * trimmed to start on a line boundary. Returns the number of bytes copied.
+ * Reads the in-memory tail, so it's cheap and needs no file access. */
+size_t log_recent(char *out, size_t cap);
+
 #endif

@@ -148,6 +148,41 @@ void log_close(void)
     pthread_mutex_unlock(&log_qlock);
 }
 
+size_t log_recent(char *out, size_t cap)
+{
+    if (!out || !cap)
+        return 0;
+
+    pthread_mutex_lock(&log_lock);
+
+    const char *from = logbuf;
+    size_t n = logbuf_len;
+
+    if (n > cap - 1)
+    {
+        from += n - (cap - 1);
+        n = cap - 1;
+
+        /* don't start mid-line: skip to just after the first newline, if any */
+        const char *nl = memchr(from, '\n', n);
+
+        if (nl && (size_t)(nl + 1 - from) < n)
+        {
+            size_t skip = (size_t)(nl + 1 - from);
+
+            from += skip;
+            n -= skip;
+        }
+    }
+
+    memcpy(out, from, n);
+    out[n] = 0;
+
+    pthread_mutex_unlock(&log_lock);
+
+    return n;
+}
+
 void log_init(void)
 {
     clock_gettime(CLOCK_MONOTONIC, &log_started);

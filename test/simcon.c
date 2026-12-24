@@ -30,6 +30,7 @@ int al_name(const char *id, char *name, size_t size) { const char *n = !strcmp(i
 void al_version(const char *id, char *v, size_t size) { snprintf(v, size, "%s", !strcmp(id, "CUSA06014") ? "05.10" : !strcmp(id, "CUSA07202") ? "02.10" : "01.52"); }
 const char *al_prepare(const char *word) { printf("PREPARE %s\n", word); fflush(stdout); return getenv("AL_BAD"); }
 void dbg(const char *f, ...) { (void)f; }
+size_t log_recent(char *out, size_t cap) { return (size_t)snprintf(out, cap, "[app] open\n[servers] Modern Warfare Remastered: 7 listed, 7 answered\n[net] joined 9.9.9.2:27016\n"); }
 void notify(const char *fmt, ...) { va_list a; va_start(a, fmt); printf("NOTE "); vprintf(fmt, a); puts(""); fflush(stdout); va_end(a); }
 int al_list(int port, char *out, size_t size) { (void)port; snprintf(out, size, "<plugins><plugin name=\"XeMo.prx\" loaded=\"true\"/></plugins>"); return 0; }
 static int ol_game(char id[10]) { FILE *f = fopen(getenv("OL_GAME"), "r"); id[0] = 0; if (!f) return 0; if (!fgets(id, 10, f)) id[0] = 0; fclose(f); return id[0] != 0; }
