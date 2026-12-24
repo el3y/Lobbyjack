@@ -3,6 +3,12 @@
 All notable changes to Lobbyjack. Newest first. Versions are the `VERSION`
 file / `LP_RELEASE`, matching the git tags.
 
+## 0.9.48
+- Server lists fall back to the [gameserve.rs](https://gameserve.rs) HTTPS API
+  when a game's own UDP master answers nothing, so the list can still fill if a
+  master is down, blocked or slow to resolve. It degrades silently to the old
+  behaviour on any failure, and is only tried after the master comes up empty.
+
 ## 0.9.47
 - In-app log viewer: **Settings → View log** shows the most recent activity on
   the console, and `http://<console-ip>:9040/log` serves the full log as plain

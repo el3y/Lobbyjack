@@ -87,7 +87,7 @@ The **CoD-x** tab (first in the bar) and **Games** show live public servers with
 - **Call of Duty**, on the CoD-x tab: **Ghosts**, **Advanced Warfare** and **Modern Warfare Remastered**, each with the game at its main menu. They need [CoD-x](https://github.com/ItsJokerZz/CoD-x), which Lobbyjack loads with the game and talks to over its own on-console web console. Ghosts and Advanced Warfare use [AlterWare](https://alterware.dev)'s public servers; Modern Warfare Remastered uses [Aurora / H1-Mod](https://auroramod.dev)'s.
 - **Quake III Arena**, under Games, needs [PS5_Quake3e](https://github.com/griches/PS5_Quake3e) 1.4.0 or newer. Lobbyjack writes the server to its `cmdline.txt`, and removes it once Quake has started.
 
-The lists come from the same public list servers those games use. Each server you look up or join can see your internet address. The relay doesn't hide it.
+The lists come from the same public list servers those games use. If a game's own list server can't be reached, Lobbyjack falls back to the [gameserve.rs](https://gameserve.rs) API, which aggregates the same lists. Each server you look up or join can see your internet address. The relay doesn't hide it.
 
 ## Online games guide
 

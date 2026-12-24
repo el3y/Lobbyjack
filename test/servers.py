@@ -39,7 +39,19 @@ class Cod(Other):
         b = s.rfile.read(int(s.headers['Content-Length'])); good = s.headers.get('X-CoD-X') and s.path == '/api/run'; ran.append(b.decode()) if good else 0
         s.send_response(200 if good else 403); s.send_header('Content-Length', '2'); s.end_headers(); s.wfile.write(b'ok')
 def serve(p, c): h = http.server.ThreadingHTTPServer(('127.0.0.1', p), c); threading.Thread(target=h.serve_forever, daemon=True).start(); return h
-p = subprocess.Popen([here + '/simcon', tmp + '/c', '19300', '0'], env={**os.environ, 'SV_TEST': q}, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT); time.sleep(.5)
+# Stands in for gameserve.rs: the HTTPS fallback the payload uses when a game's own
+# master answers nothing. Only MW Remastered (H1) gets servers here. The names test
+# the parser: a brace in a name, and a map object that also carries its own "name".
+GS = b'{"success":true,"data":{"servers":[' \
+     b'{"address":"9.9.9.9:28960","name":"{Clan} Night Crew","map":{"name":"mp_crash","display":"Crash"},"players":{"current":8,"max":18}},' \
+     b'{"address":"8.8.8.8:28961","name":"HQ 24/7","map":{"name":"mp_backlot","display":"Backlot"},"players":{"current":2,"max":12}}]}}'
+class Gs(Other):
+    def do_GET(s):
+        b = GS if 'game=H1' in s.path else b'{"data":{"servers":[]}}'
+        ok = s.path.startswith('/api/v1/servers'); s.send_response(200 if ok else 404)
+        s.send_header('Content-Length', str(len(b))); s.end_headers(); s.wfile.write(b if ok else b'')
+gs = serve(18090, Gs)
+p = subprocess.Popen([here + '/simcon', tmp + '/c', '19300', '0'], env={**os.environ, 'SV_TEST': q, 'RM_TEST': '18090'}, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT); time.sleep(.5)
 def api(path, **d):
     r = urllib.request.Request('http://127.0.0.1:19300/api/' + path, urlencode(d).encode() if d else None, {'X-LAN-Party': '1'}); return json.load(urllib.request.urlopen(r, timeout=8))
 def look(g):
@@ -51,6 +63,11 @@ def look(g):
 print('\n-- PC servers'); s = look('iw6'); n = [v['name'] for v in s['servers']]
 check('Ghosts list shows real servers, busiest first', n == ['Best TDM b', 'Locked', 'Empty'], n); check('bots are not counted as players', s['servers'][0]['players'] == 6 and s['servers'][2]['players'] == 0)
 check('other games and fake replies are ignored', 'Wrong game' not in n and 'Liar' not in n); check('asks the list the way CoD-x does', asked[0] == OOB + b'getservers IW6 1 full empty')
+# MW Remastered's master answers nothing here, so the list falls back to gameserve.rs.
+h = look('h1'); hn = [v['name'] for v in h['servers']]
+check('falls back to the HTTPS list when the master is silent', hn == ['{Clan} Night Crew', 'HQ 24/7'], hn)
+check('the fallback keeps the real server name, not the map name', h['servers'][0]['name'] == '{Clan} Night Crew' and h['servers'][0]['players'] == 8 and h['servers'][0]['max'] == 18, h['servers'][0])
+check('the fallback reads the map and address', h['servers'][0].get('map') == 'Crash' and h['servers'][0]['addr'] == '9.9.9.9:28960', h['servers'][0])
 j = lambda **k: api('play', **k).get('error', '')
 check('a server can be picked before the game starts', j(game='iw6', addr='127.0.0.1:41001') == '' and api('servers?game=iw6')['waiting'] == 'Best TDM b')
 check('only the game it is for shows it', api('servers?game=s1')['waiting'] == ''); api('forget', x=1); check('and can be cancelled', api('servers?game=iw6')['waiting'] == '')

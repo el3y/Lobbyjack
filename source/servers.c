@@ -42,6 +42,16 @@ int sv_codx_port = 8080;
 int sv_allow_private;
 const char *sv_master_override;
 
+/* In https.c on the payload; test/simcon.c provides its own. Used only as a
+ * fallback, when a game's own master gives us nothing (see from_gameserve). */
+int lp_fetch(const char *url, const char *header, char *out, size_t size);
+/* gameserve.rs aggregates the same public server lists over a plain JSON API,
+ * refreshed every 20s. It's reached only after the UDP master comes up empty,
+ * so when it works it fills a list that would otherwise be blank, and when it
+ * doesn't the screen is exactly as it was. Off in tests unless SV_HTTP is set. */
+#define GS_HOST "gameserve.rs"
+#define GS_HEADER "User-Agent: Lobbyjack\r\nAccept: application/json"
+
 struct server
 {
     uint32_t ip;
@@ -314,6 +324,236 @@ static void readable(char *s, size_t size)
         }
 }
 
+/* --- minimal JSON reader, enough for the gameserve.rs fallback below --------
+ * It skips whole string and object tokens as it goes, so a server name that
+ * contains a brace can't throw the structure off. Only the handful of fields
+ * the list needs are read; everything else is skipped. */
+static const char *j_ws(const char *p, const char *e)
+{
+    while (p < e && (*p == ' ' || *p == '\t' || *p == '\n' || *p == '\r'))
+        p++;
+
+    return p;
+}
+
+static const char *j_skip_string(const char *p, const char *e)
+{
+    for (p++; p < e; p++)
+        if (*p == '\\')
+            p++;
+        else if (*p == '"')
+            return p + 1;
+
+    return e;
+}
+
+/* Copies the string literal at p (opening quote) into out, decoding the escapes
+ * that turn up in server names. Returns the char after the closing quote. */
+static const char *j_string(const char *p, const char *e, char *out, size_t size)
+{
+    size_t k = 0;
+
+    if (p >= e || *p != '"')
+        return NULL;
+
+    for (p++; p < e && *p != '"'; p++)
+    {
+        char c = *p;
+
+        if (c == '\\' && p + 1 < e)
+        {
+            p++;
+            c = *p == 'n' ? '\n' : *p == 't' ? '\t' : *p == 'u' ? '?' : *p;
+
+            if (*p == 'u')
+                p += 4;
+        }
+
+        if (size && k + 1 < size)
+            out[k++] = c;
+    }
+
+    if (size)
+        out[k < size ? k : size - 1] = 0;
+
+    return p < e ? p + 1 : NULL;
+}
+
+static const char *j_skip_value(const char *p, const char *e)
+{
+    p = j_ws(p, e);
+
+    if (p >= e)
+        return p;
+
+    if (*p == '"')
+        return j_skip_string(p, e);
+
+    if (*p == '{' || *p == '[')
+    {
+        char open = *p, close = open == '{' ? '}' : ']';
+        int depth = 0;
+
+        for (; p < e; p++)
+            if (*p == '"')
+                p = j_skip_string(p, e) - 1;
+            else if (*p == open)
+                depth++;
+            else if (*p == close && --depth == 0)
+                return p + 1;
+
+        return e;
+    }
+
+    while (p < e && *p != ',' && *p != '}' && *p != ']')
+        p++;
+
+    return p;
+}
+
+/* Returns a pointer to the value of a top-level key inside the object at o, or
+ * NULL. String and object values are skipped whole, so only real top-level keys
+ * match -- a "name" nested inside "map" won't be mistaken for the server's. */
+static const char *j_value(const char *o, const char *e, const char *key)
+{
+    const char *p = o;
+
+    while (p < e && *p != '{')
+        p++;
+
+    for (p++; p < e;)
+    {
+        char k[24];
+
+        p = j_ws(p, e);
+
+        if (p >= e || *p == '}')
+            break;
+
+        if (*p != '"')
+        {
+            p++;
+            continue;
+        }
+
+        const char *after = j_string(p, e, k, sizeof k);
+
+        if (!after)
+            break;
+
+        p = j_ws(after, e);
+
+        if (p < e && *p == ':')
+            p = j_ws(p + 1, e);
+
+        if (!strcmp(k, key))
+            return p;
+
+        p = j_skip_value(p, e);
+        p = j_ws(p, e);
+
+        if (p < e && *p == ',')
+            p++;
+    }
+
+    return NULL;
+}
+
+/* Fallback when a game's own master gave us nothing: ask gameserve.rs, which
+ * aggregates the same public lists over HTTPS, and fill the list from its JSON.
+ * Returns how many servers it found (0 on any trouble -- the caller then just
+ * shows what it had, which is nothing, exactly as before). */
+static int from_gameserve(struct game *g, struct server *list, int cap)
+{
+    char url[128];
+    char *page = malloc(96 << 10);
+    int count = 0;
+
+    if (!page)
+        return 0;
+
+    snprintf(url, sizeof url, "https://%s/api/v1/servers?game=%s&limit=%d", GS_HOST, g->code, SHOWN);
+
+    if (lp_fetch(url, GS_HEADER, page, 96 << 10) != 200)
+    {
+        free(page);
+        return 0;
+    }
+
+    const char *e = page + strlen(page), *arr = strstr(page, "\"servers\"");
+
+    if (arr)
+        arr = strchr(arr, '[');
+
+    for (const char *p = arr ? arr + 1 : e; count < cap;)
+    {
+        p = j_ws(p, e);
+
+        if (p >= e || *p == ']')
+            break;
+
+        if (*p != '{')
+        {
+            p++;
+            continue;
+        }
+
+        const char *end = j_skip_value(p, e), *v;
+        struct server *s = &list[count];
+        char addr[80] = "";
+
+        memset(s, 0, sizeof *s);
+
+        if ((v = j_value(p, end, "address")))
+            j_string(v, end, addr, sizeof addr);
+
+        if ((v = j_value(p, end, "name")))
+            j_string(v, end, s->name, sizeof s->name);
+
+        if ((v = j_value(p, end, "players")))
+        {
+            const char *pe = j_skip_value(v, end), *c = j_value(v, pe, "current"), *m = j_value(v, pe, "max");
+
+            s->players = c ? atoi(c) : 0;
+            s->max = m ? atoi(m) : 0;
+        }
+
+        if ((v = j_value(p, end, "map")))
+        {
+            const char *me = j_skip_value(v, end), *d = j_value(v, me, "display");
+
+            if (d)
+                j_string(d, me, s->map, sizeof s->map);
+        }
+
+        char *colon = strrchr(addr, ':');
+
+        if (colon)
+        {
+            struct in_addr ia;
+
+            *colon = 0;
+
+            if (inet_pton(AF_INET, addr, &ia) == 1 && public_address(ia.s_addr))
+            {
+                s->ip = ia.s_addr;
+                s->port = (uint16_t)atoi(colon + 1);
+                s->answered = 1;
+                count++;
+            }
+        }
+
+        p = j_ws(end, e);
+
+        if (p < e && *p == ',')
+            p++;
+    }
+
+    free(page);
+
+    return count;
+}
+
 static void *look(void *arg)
 {
     struct game *g = arg;
@@ -479,6 +719,21 @@ static void *look(void *arg)
             why = "No servers answered";
 
         qsort(list, (size_t)good, sizeof *list, by_players);
+    }
+
+    /* The game's own master gave us nothing. Try the HTTPS aggregator, which may
+     * answer where a UDP master was down, blocked or slow to resolve. */
+    if (!good && g->code[0])
+    {
+        int c = from_gameserve(g, list, MOST);
+
+        if (c > 0)
+        {
+            good = c;
+            why = NULL;
+            qsort(list, (size_t)good, sizeof *list, by_players);
+            lp_log("[servers] %s: %d from gameserve.rs", g->title, good);
+        }
     }
 
     pthread_mutex_lock(&lock);
