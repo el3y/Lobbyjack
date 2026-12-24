@@ -15,7 +15,7 @@
 #include <stdio.h>
 #include <unistd.h>
 
-enum { GAMES, PSXNET, XEMONET, EMUS, RECOMP, LAN, LIST, FRIENDS, SETTINGS, THANKS, TABS };
+enum { CODX, GAMES, PSXNET, XEMONET, EMUS, RECOMP, LAN, LIST, FRIENDS, SETTINGS, THANKS, TABS };
 enum { NONE, PLAY, FORGET, START, NXJOIN, HOST, HOSTIP, JOINCODE, ENDFRIENDS, KICK, BAN, JOINROOM, JOINPRIVATE, CREATE, LEAVE,
        RELAY, NAME, MAXPLAYERS, PX_START, PX_STOP, PX_PLAY, THEME, ICON, NOPICTURE, OPEN, EMPTY, SAY, INVITE, ACCEPT, SVCOFF };
 
@@ -41,18 +41,25 @@ static int my_theme, my_look, pick_x, pick_y, pick_shape, pick_colour;
 static char my_pic[17];
 static uint64_t look_held; /* just changed here, so don't go back to what the payload said before */
 
-static const char *const tabs[TABS] = {"Games", "PSXNet", "XeMoNet", "Emulators", "Recomp", "LAN rooms", "Game list", "Friends", "Settings", "Thanks"};
+static const char *const tabs[TABS] = {"CoD-x", "Games", "PSXNet", "XeMoNet", "Emulators", "Recomp", "LAN rooms", "Game list", "Friends", "Settings", "Thanks"};
 
-static const char *subs[2][6] = {{"Ghosts", "Advanced Warfare", "Los Santos Online", "Quake III", "More online", "Setup"}, {"RetroArch", "Switch", "Xbox 360", "PS3", "Dreamcast", ""}};
-static const int nsubs[2] = {6, 5};
-enum { G_LSO = 2, G_ONLINE = 4, G_SETUP = 5 }; /* GAMES sub-tabs that aren't server-browser games */
+static const char *subs[3][6] = {{"Ghosts", "Advanced Warfare", "MW Remastered"},
+                                 {"Los Santos Online", "Quake III", "More online", "Setup"},
+                                 {"RetroArch", "Switch", "Xbox 360", "PS3", "Dreamcast"}};
+static const int nsubs[3] = {3, 4, 5};
+enum { G_LSO = 0, G_ONLINE = 2, G_SETUP = 3 }; /* GAMES sub-tabs that aren't server-browser games */
 
-/* Only Games and Emulators have a sub-menu row. These keep that test tied to the tab
+static const char *codx_ids[3] = {"iw6", "s1", "h1"};                  /* CoD-x server-browser games */
+static const char *game_ids[4] = {"", "q3", "", ""};                   /* Games subs: LSO, Quake, More online, Setup */
+static const char *emu_ids[5] = {"ra", "nx", "x360", "", ""};
+
+/* Only CoD-x, Games and Emulators have a sub-menu row. These keep that test tied to the tab
  * by name, so reordering the tabs can't make a positional index point at the wrong one.
- * sub_row() picks the subs[]/nsubs[] slot: 0 for Games, 1 for Emulators. */
-static int has_subs(void) { return tab == GAMES || tab == EMUS; }
-static int sub_row(void) { return tab == EMUS; }
-static const char *game_ids[6] = {"iw6", "s1", "", "q3", "", ""}, *emu_ids[5] = {"ra", "nx", "x360", "", ""};
+ * sub_row() picks the subs[]/nsubs[] slot: 0 for CoD-x, 1 for Games, 2 for Emulators. */
+static int has_subs(void) { return tab == CODX || tab == GAMES || tab == EMUS; }
+static int sub_row(void) { return tab == CODX ? 0 : tab == GAMES ? 1 : 2; }
+/* Is the current sub a server-browser game (CoD-x games, or Quake in Games)? */
+static int server_sub(void) { return (tab == CODX && codx_ids[sub[CODX]][0]) || (tab == GAMES && game_ids[sub[GAMES]][0]); }
 
 /* ---- pop-ups ---- */
 enum { M_NONE, M_ASK, M_KEYS, M_THEME, M_ICON };
@@ -129,7 +136,7 @@ static struct row *info(const char *name, const char *status, int icon, const ch
 
 static const char *game_name(const char *id)
 {
-    return !strcmp(id, "iw6") ? "Ghosts" : !strcmp(id, "s1") ? "Advanced Warfare" : !strcmp(id, "q3") ? "Quake III"
+    return !strcmp(id, "iw6") ? "Ghosts" : !strcmp(id, "s1") ? "Advanced Warfare" : !strcmp(id, "h1") ? "MW Remastered" : !strcmp(id, "q3") ? "Quake III"
          : !strcmp(id, "gta6") ? "GTA VI" : !strcmp(id, "ra") ? "RetroArch" : !strcmp(id, "dc") ? "PSFlyCast" : !strcmp(id, "ps3") ? "PS5SX3" : !strcmp(id, "x360") ? "PS5X360" : "Playtendoh";
 }
 
@@ -269,7 +276,7 @@ static void build_setup(void)
     /* icon, name, what it's for, what to do, which QR code */
     static const struct { const char *name, *status, *detail; int qr; } s[] = {
         {"Block Sony first", "Important", "Going online on a jailbroken console can get it banned by Sony - consoles have been banned just for connecting. Before you use any online feature, stop yours from reaching Sony's servers.\n\nBest: run Pi-hole or AdGuard on your network with a PSN blocklist (github.com/djdarien/ps4updateblock, covers PS4 and PS5) and set the console's DNS to it in Settings, Network.\n\nSimpler: set DNS manually to a community PSN-block resolver, e.g. Primary 62.210.38.117, Secondary 0.0.0.0 - check it still works first, a dead one causes NW-31297-2 errors.\n\nThis doesn't affect XeMoNet, Los Santos Online, RPCN or the other fan servers - they use their own servers, not Sony's.", 0},
-        {"1. CoD-x and DeadOps", "Included", "For Ghosts, Advanced Warfare, Black Ops and Black Ops II.\n\nNothing to do. Lobbyjack copies them to nexHEN when a game needs them. No account needed.", 0},
+        {"1. CoD-x and DeadOps", "Included", "For Ghosts, Advanced Warfare and Modern Warfare Remastered (CoD-x), and Black Ops and Black Ops II (DeadOps).\n\nCoD-x.sprx comes with the download - copy it to /data/nexHEN/plugins. DeadOps comes from its own release. Lobbyjack loads the right one when you start a game. No account needed.", 0},
         {"2. XeMoNet", "Free account", "Sign in with Discord for your own key and XeMo.prx. Put the .prx on a USB stick or in /data/nexHEN/plugins. Never share the key.", 1},
         {"3. EZFN", "Free account", "For Fortnite 7.40, update 2.02. Make the account, then sign in inside the game. No plugin needed.", 2},
         {"4. PSXNet", "Free account", "For GTA VI. Put psxnet.elf in /data/nexHEN/payloads, then follow the site's steps.", 3},
@@ -351,27 +358,9 @@ static void build_lso(void)
     snprintf(foot, sizeof foot, count ? "GTA V only. Code and plugin come from the Los Santos Online PS4 install app." : "Install GTA V (PS4 Edition) to use Los Santos Online.");
 }
 
-static void build_games(void)
+/* The server browser for one game id (the CoD-x games and Quake III share it). */
+static void build_server(const char *g)
 {
-    if (sub[GAMES] == G_SETUP)
-    {
-        build_setup();
-        return;
-    }
-
-    if (sub[GAMES] == G_ONLINE)
-    {
-        build_online();
-        return;
-    }
-
-    if (sub[GAMES] == G_LSO)
-    {
-        build_lso();
-        return;
-    }
-
-    const char *g = game_ids[sub[GAMES]];
     char want[12], waiting[80], b[200];
     const char *l = net_list;
     int quiet = 0, shown = 0;
@@ -446,11 +435,40 @@ static void build_games(void)
     {
         struct row *r = info("How it works", "", I_WARN, !strcmp(g, "iw6") ? "These are live public servers with PC players.\n\nGhosts needs version 1.21, and CoD-x.sprx in /data/nexHEN/plugins. Lobbyjack loads it for you, and it closes with the game."
             : !strcmp(g, "s1") ? "These are live public servers with PC players.\n\nAdvanced Warfare needs version 1.24, and CoD-x.sprx in /data/nexHEN/plugins. Lobbyjack loads it for you, and it closes with the game."
+            : !strcmp(g, "h1") ? "These are live public servers with PC players.\n\nModern Warfare Remastered needs CoD-x.sprx in /data/nexHEN/plugins. Lobbyjack loads it for you, and it closes with the game."
             : "These are live public servers with PC players.\n\nYou need PS5_Quake3e installed, with your own game files.");
 
         if (quiet)
             act(r, EMPTY, "Show empty ones");
     }
+}
+
+static void build_codx(void)
+{
+    build_server(codx_ids[sub[CODX]]);
+}
+
+static void build_games(void)
+{
+    if (sub[GAMES] == G_SETUP)
+    {
+        build_setup();
+        return;
+    }
+
+    if (sub[GAMES] == G_ONLINE)
+    {
+        build_online();
+        return;
+    }
+
+    if (sub[GAMES] == G_LSO)
+    {
+        build_lso();
+        return;
+    }
+
+    build_server(game_ids[sub[GAMES]]);
 }
 
 static void build_emus(void)
@@ -1074,7 +1092,9 @@ static const char *watched(void)
 
     id[0] = 0;
 
-    if (tab == GAMES)
+    if (tab == CODX)
+        snprintf(id, sizeof id, "s:%s", codx_ids[sub[CODX]]);
+    else if (tab == GAMES)
     {
         if (sub[GAMES] == G_SETUP)
             id[0] = 0;
@@ -1140,7 +1160,7 @@ static void build(void)
     }
     else
     {
-        static void (*const make[TABS])(void) = {build_games, build_psxnet, build_online, build_emus, build_recomp, build_lan, build_list, build_friends, build_settings, build_thanks};
+        static void (*const make[TABS])(void) = {build_codx, build_games, build_psxnet, build_online, build_emus, build_recomp, build_lan, build_list, build_friends, build_settings, build_thanks};
 
         make[tab]();
     }
@@ -1585,13 +1605,13 @@ static void draw(void)
         if (has_subs())
         {
             x = hint(x, "L1", -1, "") - 2;
-            x = hint(x, "R1", -1, tab == GAMES ? "Change game" : "Change emulator");
+            x = hint(x, "R1", -1, tab == EMUS ? "Change emulator" : "Change game");
         }
 
         if (watched()[0])
             x = hint(x, "", I_TRIANGLE, "Refresh");
 
-        if (tab == GAMES && game_ids[sub[GAMES]][0])
+        if (server_sub())
             hint(x, "", I_SQUARE, show_empty ? "Hide empty" : "Show empty");
     }
 
@@ -2069,7 +2089,7 @@ static void pressed(uint32_t b)
     }
     else if (b & B_TRIANGLE && watched()[0])
         net_watch(watched(), 1);
-    else if (b & B_SQUARE && tab == GAMES && game_ids[sub[GAMES]][0])
+    else if (b & B_SQUARE && server_sub())
     {
         show_empty = !show_empty;
         remember();

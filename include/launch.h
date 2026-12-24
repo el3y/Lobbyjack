@@ -2,7 +2,7 @@
  * Copyright (C) 2026 Lobbyjack contributors. SPDX-License-Identifier: GPL-3.0-or-later */
 #ifndef LP_LAUNCH_H
 #define LP_LAUNCH_H
-#define LP_RELEASE "0.9.43"
+#define LP_RELEASE "0.9.44"
 #define LP_APP_ID  "PPSA98510" /* the program's title id, as in app/sce_sys/param.json */
 
 /* Where auto-update looks. LP_UPDATE_URL is a plain text file holding the latest

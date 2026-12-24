@@ -54,8 +54,10 @@ network tabs (XeMoNet, PSXNet), emulator rooms, settings and more.
   runs your relay) and create or join a room. Then start your game and use its
   LAN / local-network menu — everyone who joined the room is "on your LAN".
 - For **fan-run servers** (XeMoNet and the others), see section 5.
-- For a quick **PC-server** game (Call of Duty: Ghosts / Advanced Warfare, Quake
-  III), just pick a live server and press play — no relay or account needed.
+- For a quick **PC-server** game — Call of Duty (Ghosts, Advanced Warfare, Modern
+  Warfare Remastered) on the **CoD-x** tab, or Quake III in **Games** — just pick
+  a live server and press play. No relay or account needed; copy the included
+  `CoD-x.sprx` to `/data/nexHEN/plugins` first for the CoD games.
 
 ---
 
@@ -75,9 +77,16 @@ screen while the game's on the TV:
 
 ## 5. Getting the fan-run networks working
 
-Lobbyjack doesn't bundle any other project's plugin or account — you get each one
-from the people who run it, and Lobbyjack just makes it one-click. The **Games →
-Setup** tab has a QR code for each site that needs an account.
+Lobbyjack bundles just one plugin — **`CoD-x.sprx`** (for the Call of Duty games),
+included in the download. Every other plugin or account you get from the people
+who run it, and Lobbyjack just makes it one-click. The **Games → Setup** tab has a
+QR code for each site that needs an account.
+
+**Call of Duty** (Ghosts, Advanced Warfare, Modern Warfare Remastered — CoD-x)
+1. Copy the included **`CoD-x.sprx`** to `/data/nexHEN/plugins`.
+2. Open the **CoD-x** tab (first in the bar), pick a game, choose a live server
+   and press **Join**. Lobbyjack loads CoD-x for that game and closes it after.
+   No account needed.
 
 **XeMoNet** (70+ PS4 games back online)
 1. Make a XeMoNet account and download your **`XeMo.prx`** from them.

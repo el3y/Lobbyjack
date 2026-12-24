@@ -51,7 +51,7 @@ const char *al_plugin(const char *game)
     if (!strstr(words, " call of duty"))
         return NULL;
 
-    if (strstr(words, " ghosts ") || strstr(words, " advanced warfare "))
+    if (strstr(words, " ghosts ") || strstr(words, " advanced warfare ") || strstr(words, " modern warfare remastered "))
         return "CoD-x.sprx";
 
     const char *ops = strstr(words, " black ops ");
