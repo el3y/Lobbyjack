@@ -63,7 +63,7 @@ static struct game
 } games[] = {
     {.id = "iw6", .code = "IW6", .title = "Ghosts", .masters = {"server.alterware.dev"}, .port = 20810, .protocol = 1},
     {.id = "s1", .code = "S1", .title = "Advanced Warfare", .masters = {"server.alterware.dev"}, .port = 20810, .protocol = 1},
-    {.id = "h1", .code = "H1", .title = "Modern Warfare Remastered", .masters = {"h1.auroramod.dev", "master.ezz.lol", "m.ezz.lol"}, .port = 20810, .protocol = 1},
+    {.id = "h1", .code = "H1", .title = "Modern Warfare Remastered", .masters = {"h1.auroramod.dev", "master.ezz.lol", "m.ezz.lol"}, .port = 20810, .protocol = 2},
     {.id = "q3", .code = "", .title = "Quake III Arena",
      .masters = {"master.quake3arena.com", "master.ioquake3.org", "master.maverickservers.com"}, .port = 27950, .protocol = 68},
 };
