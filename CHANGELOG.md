@@ -3,6 +3,13 @@
 All notable changes to Lobbyjack. Newest first. Versions are the `VERSION`
 file / `LP_RELEASE`, matching the git tags.
 
+## 0.9.53
+- Black Ops III tab now points to BOIII's own in-game server browser instead of
+  a partial server list and a Join that can't connect. BO3 runs on BOIII
+  (Steam-based), a different network from the other three, so its browser is the
+  way to see every room and join; Lobbyjack still boots the game one-click and
+  lists the setup it needs (1.33, zone files, autoload, Extra Memory).
+
 ## 0.9.52
 - Fortnite (EZFN): recognise and boot the standalone EZFN PS5 package
   (EZFN12610, version 1.00) from the More online list, not just retail

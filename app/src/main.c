@@ -59,7 +59,9 @@ static const char *emu_ids[5] = {"ra", "nx", "x360", "", ""};
 static int has_subs(void) { return tab == CODX || tab == GAMES || tab == EMUS; }
 static int sub_row(void) { return tab == CODX ? 0 : tab == GAMES ? 1 : 2; }
 /* Is the current sub a server-browser game (CoD-x games, or Quake in Games)? */
-static int server_sub(void) { return (tab == CODX && codx_ids[sub[CODX]][0]) || (tab == GAMES && game_ids[sub[GAMES]][0]); }
+/* Black Ops III (t7) has no Lobbyjack server list - it's joined in BOIII's own in-game browser. */
+static int is_bo3(void) { return tab == CODX && !strcmp(codx_ids[sub[CODX]], "t7"); }
+static int server_sub(void) { return (tab == CODX && codx_ids[sub[CODX]][0] && !is_bo3()) || (tab == GAMES && game_ids[sub[GAMES]][0]); }
 
 /* ---- pop-ups ---- */
 enum { M_NONE, M_ASK, M_KEYS, M_THEME, M_ICON };
@@ -444,9 +446,31 @@ static void build_server(const char *g)
     }
 }
 
+static void build_bo3(void)
+{
+    struct row *r = add("start", "Black Ops III");
+
+    r->icon = I_PAD;
+    snprintf(r->status, sizeof r->status, "Start");
+    snprintf(r->detail, sizeof r->detail,
+             "Start Black Ops III here, then join from its own in-game server browser \xe2\x80\x94 not Lobbyjack.\n\n"
+             "In the game, open the browser (swipe down on the touchpad, or ~ on a USB keyboard) and pick a server. It has the full room list and joins properly.\n\n"
+             "Needs version 1.33, the zone files in /data/CoD-x/T7/zone, CoD-x autoload, and nexHEN's Extra Memory for PS4 Games.");
+    starts(r, "t7");
+
+    info("Why it's different here", "BOIII is Steam-based", I_WARN,
+         "Ghosts, Advanced Warfare and Modern Warfare Remastered share one simple server list, so Lobbyjack shows it and joins for you.\n\n"
+         "Black Ops III runs on BOIII, which uses Steam. Its servers are on a different network and it won't take a one-click join, so its own in-game browser is the way to see every room and get in.");
+
+    snprintf(foot, sizeof foot, "Start it, then use the in-game server browser");
+}
+
 static void build_codx(void)
 {
-    build_server(codx_ids[sub[CODX]]);
+    if (is_bo3())
+        build_bo3();
+    else
+        build_server(codx_ids[sub[CODX]]);
 }
 
 static void build_games(void)
@@ -1117,7 +1141,7 @@ static const char *watched(void)
 
     id[0] = 0;
 
-    if (tab == CODX)
+    if (tab == CODX && !is_bo3())
         snprintf(id, sizeof id, "s:%s", codx_ids[sub[CODX]]);
     else if (tab == GAMES)
     {
