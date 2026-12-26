@@ -3,6 +3,13 @@
 All notable changes to Lobbyjack. Newest first. Versions are the `VERSION`
 file / `LP_RELEASE`, matching the git tags.
 
+## 0.9.50
+- Launch any regional copy of the CoD games. The app finds an installed game by
+  its real title rather than a fixed content-id list, and no longer skips a copy
+  flagged as "media" (some regional discs set that flag), so EU/US/other builds
+  all work. Modern Warfare Remastered is now wired into the launcher too — before
+  this, only Ghosts and Advanced Warfare could be started from the app.
+
 ## 0.9.49
 - Record the game versions CoD-x needs, in the how-to and the in-game list:
   Ghosts 1.21, Advanced Warfare 1.24, Modern Warfare Remastered 1.15. The

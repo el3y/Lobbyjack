@@ -431,6 +431,23 @@ int bl_game_name(const char *id, char *name, size_t size)
     return ok;
 }
 
+/* Like bl_game_name but without the "is it a game, not a media app" gate. The
+ * launcher filters by plugin and title anyway, and some regional disc copies set
+ * a flag that trips that gate, so this lets any region be found and started. */
+int bl_app_title(const char *id, char *name, size_t size)
+{
+    struct bl_app app;
+
+    pthread_mutex_lock(&info_lock);
+
+    int ok = bl_app_info(id, &app) && app.name[0];
+
+    snprintf(name, size, "%s", ok ? app.name : "");
+    pthread_mutex_unlock(&info_lock);
+
+    return ok;
+}
+
 void bl_game_version(const char *id, char *version, size_t size)
 {
     struct bl_app app;

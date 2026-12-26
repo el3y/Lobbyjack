@@ -26,6 +26,7 @@ Modified in December 2026 for Lobbyjack, which is built on BetterLAN.
 
 void send_identity(void);
 int bl_game_name(const char *id, char *name, size_t size);
+int bl_app_title(const char *id, char *name, size_t size);
 void bl_game_version(const char *id, char *version, size_t size); /* "01.21", or "" */
 
 #endif

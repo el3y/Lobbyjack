@@ -46,7 +46,7 @@ static int installed_in(const char *folder, const char *word, char id[10], int t
         if (strncmp(e->d_name, "CUSA", 4) || strlen(e->d_name) != 9)
             continue;
 
-        int named = al_name(e->d_name, name, sizeof name);
+        int named = al_name(e->d_name, name, sizeof name) || bl_app_title(e->d_name, name, sizeof name);
 
         looked_at += tell;
 
@@ -119,6 +119,22 @@ static void *launch_thread(void *unused)
     return NULL;
 }
 
+/* The display name to look for, per CoD-x game id. Matching is by the game's real
+ * title, so any region of the disc or download is found, not a fixed content id. */
+static const char *cod_name(const char *game)
+{
+    if (!strcmp(game, "iw6"))
+        return "Ghosts";
+
+    if (!strcmp(game, "s1"))
+        return "Advanced Warfare";
+
+    if (!strcmp(game, "h1"))
+        return "Modern Warfare Remastered";
+
+    return NULL;
+}
+
 const char *lp_launch(const char *game)
 {
     char id[10] = "", open[10];
@@ -153,7 +169,7 @@ const char *lp_launch(const char *game)
         strcpy(id, "PPSA50011");
     else
     {
-        const char *find = !strcmp(game, "iw6") ? "Ghosts" : !strcmp(game, "s1") ? "Advanced Warfare" : NULL;
+        const char *find = cod_name(game);
 
         if (!find || !installed(find, id))
             {
@@ -164,7 +180,7 @@ const char *lp_launch(const char *game)
         }
     }
 
-    const char *word = !strcmp(game, "iw6") ? "Ghosts" : !strcmp(game, "s1") ? "Advanced Warfare" : NULL;
+    const char *word = cod_name(game);
     const char *wrong = word ? al_prepare(word) : NULL;
 
     with_psxnet = !strcmp(game, "gta6");
