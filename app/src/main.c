@@ -44,13 +44,13 @@ static uint64_t look_held; /* just changed here, so don't go back to what the pa
 static const char *const tabs[TABS] = {"CoD-x", "Games", "PSXNet", "XeMoNet", "Emulators", "Recomp", "LAN rooms", "Game list", "Friends", "Settings", "Thanks"};
 
 static const char *subs[3][6] = {{"Ghosts", "Advanced Warfare", "MW Remastered", "Black Ops III"},
-                                 {"Los Santos Online", "Quake III", "More online", "Setup"},
+                                 {"Los Santos Online", "Quake III", "Fortnite", "Minecraft", "More online", "Setup"},
                                  {"RetroArch", "Switch", "Xbox 360", "PS3", "Dreamcast"}};
-static const int nsubs[3] = {4, 4, 5};
-enum { G_LSO = 0, G_ONLINE = 2, G_SETUP = 3 }; /* GAMES sub-tabs that aren't server-browser games */
+static const int nsubs[3] = {4, 6, 5};
+enum { G_LSO = 0, G_FN = 2, G_MC = 3, G_ONLINE = 4, G_SETUP = 5 }; /* GAMES sub-tabs that aren't server-browser games */
 
 static const char *codx_ids[4] = {"iw6", "s1", "h1", "t7"};            /* CoD-x server-browser games */
-static const char *game_ids[4] = {"", "q3", "", ""};                   /* Games subs: LSO, Quake, More online, Setup */
+static const char *game_ids[6] = {"", "q3", "", "", "", ""};           /* Games subs: LSO, Quake, Fortnite, Minecraft, More online, Setup */
 static const char *emu_ids[5] = {"ra", "nx", "x360", "", ""};
 
 /* Only CoD-x, Games and Emulators have a sub-menu row. These keep that test tied to the tab
@@ -142,6 +142,12 @@ static const char *game_name(const char *id)
          : !strcmp(id, "gta6") ? "GTA VI" : !strcmp(id, "ra") ? "RetroArch" : !strcmp(id, "dc") ? "PSFlyCast" : !strcmp(id, "ps3") ? "PS5SX3" : !strcmp(id, "x360") ? "PS5X360" : "Playtendoh";
 }
 
+/* The game version CoD-x needs, shown on each server so you know what to be on. "" if none. */
+static const char *game_version(const char *id)
+{
+    return !strcmp(id, "iw6") ? "1.21" : !strcmp(id, "s1") ? "1.24" : !strcmp(id, "h1") ? "1.15" : !strcmp(id, "t7") ? "1.33" : "";
+}
+
 static void starts(struct row *r, const char *id)
 {
     char b[28];
@@ -230,10 +236,13 @@ static void build_online(void)
             if (!strcmp(service, "XeMoNet") != (tab == XEMONET))
                 continue;
 
-            if (!strcmp(service, "Los Santos Online"))
-                continue; /* it has its own tab */
+            if (!strcmp(service, "Los Santos Online") || !strcmp(service, "EZFN"))
+                continue; /* these have their own tab in Games */
 
             js_text(g, "name", name, sizeof name);
+
+            if (strstr(name, "Minecraft"))
+                continue; /* Minecraft has its own tab in Games */
             js_text(g, "version", version, sizeof version);
             js_text(g, "have", have, sizeof have);
             js_text(g, "ids", ids, sizeof ids);
@@ -360,6 +369,81 @@ static void build_lso(void)
     snprintf(foot, sizeof foot, count ? "GTA V only. Code and plugin come from the Los Santos Online PS4 install app." : "Install GTA V (PS4 Edition) to use Los Santos Online.");
 }
 
+/* A single online game on its own Games sub-tab (Fortnite, Minecraft): a description,
+ * then the matching copies from the online list with a Play button. match is a name
+ * fragment; a game can appear once per service (Minecraft has XeMoNet and Nightfall). */
+static void build_service_game(const char *match, const char *title, const char *blurb, const char *detail)
+{
+    const char *l = strcmp(net_list_id, "o:") ? "" : net_list;
+    int here = 0;
+
+    busy_list = !l[0];
+
+    if (busy_list)
+    {
+        snprintf(foot, sizeof foot, "Looking");
+        return;
+    }
+
+    struct row *r = info(title, blurb, I_GLOBE, "");
+
+    snprintf(r->detail, sizeof r->detail, "%s", detail);
+
+    for (int pass = 0; pass < 2; pass++)
+        for (const char *g = js_first(js_get(l, "games")); g && nrows < ROWS; g = js_next(g))
+        {
+            char service[24], version[20], have[16], ids[24], name[72], key[16];
+            int fits = js_int(g, "fits"), other = js_int(g, "other");
+
+            if (js_int(g, "hidden") || js_int(g, "here") == pass)
+                continue;
+
+            js_text(g, "name", name, sizeof name);
+
+            if (!strstr(name, match))
+                continue;
+
+            js_text(g, "service", service, sizeof service);
+            js_text(g, "version", version, sizeof version);
+            js_text(g, "have", have, sizeof have);
+            js_text(g, "ids", ids, sizeof ids);
+            snprintf(key, sizeof key, "o%d", js_int(g, "i"));
+
+            struct row *rr = add(key, name);
+
+            here += !pass;
+            rr->face = 3;
+            rr->icon = -1;
+            rr->dim = pass;
+            snprintf(rr->arg, sizeof rr->arg, "%s", key);
+            snprintf(rr->status, sizeof rr->status, "%s", pass ? "Not installed" : !fits ? "Wrong version" : other ? "Other region" : "Ready");
+            rr->warn = !pass && strcmp(rr->status, "Ready");
+            snprintf(rr->right, sizeof rr->right, "%s", service);
+            snprintf(rr->tag, sizeof rr->tag, "%s", version);
+            snprintf(rr->detail, sizeof rr->detail, "Online through %s\n\nNeeds version %s\n%s%s%s\n\n%s", service, version, have[0] ? "You have " : "Title ID ", have[0] ? have : ids, other ? ", another region" : "",
+                     pass ? "Not on this console. Install your own copy and Play shows up here." : "Press X to play.");
+
+            if (!pass)
+                act(rr, START, fits && !other ? "Play" : "Play anyway");
+        }
+
+    snprintf(foot, sizeof foot, here ? "%d way%s to play on this console" : "Install your own copy, and Play shows up here", here, here == 1 ? "" : "s");
+}
+
+static void build_fortnite(void)
+{
+    build_service_game("Fortnite", "Fortnite", "Online through EZFN",
+                       "Fortnite online through EZFN, with a free account from ezfn.dev.\n\n"
+                       "Use the standalone EZFN package (title ID EZFN12610, version 1.00), or retail Fortnite at version 2.02. Press Play below, then sign in with your EZFN account inside the game.");
+}
+
+static void build_minecraft(void)
+{
+    build_service_game("Minecraft", "Minecraft", "PS4 Edition online",
+                       "Minecraft: PS4 Edition online, version 1.95, through XeMoNet or Nightfall.\n\n"
+                       "Set up XeMoNet first on its own tab, or Nightfall with the steps from nightfall-lce.com, then press Play on the one you set up. Use the game's own online menu after it starts.");
+}
+
 /* The server browser for one game id (the CoD-x games and Quake III share it). */
 static void build_server(const char *g)
 {
@@ -412,7 +496,13 @@ static void build_server(const char *g)
         r->dim = !players;
         snprintf(r->status, sizeof r->status, "%d of %d", players, js_int(s, "max"));
         snprintf(r->right, sizeof r->right, "%s", map);
-        snprintf(r->tag, sizeof r->tag, "%d ms", ping);
+
+        const char *ver = game_version(g);
+
+        if (ver[0])
+            snprintf(r->tag, sizeof r->tag, "v%s \xc2\xb7 %d ms", ver, ping);
+        else
+            snprintf(r->tag, sizeof r->tag, "%d ms", ping);
         snprintf(b, sizeof b, bots ? "\n%d bots" : "", bots);
         snprintf(r->detail, sizeof r->detail, "%s%s%s\n%d of %d players%s\n%d ms away%s", map, mode[0] ? "\n" : "", mode, players,
                  js_int(s, "max"), b, ping, r->locked ? "\nNeeds a password" : "");
@@ -490,6 +580,18 @@ static void build_games(void)
     if (sub[GAMES] == G_LSO)
     {
         build_lso();
+        return;
+    }
+
+    if (sub[GAMES] == G_FN)
+    {
+        build_fortnite();
+        return;
+    }
+
+    if (sub[GAMES] == G_MC)
+    {
+        build_minecraft();
         return;
     }
 
@@ -1147,7 +1249,7 @@ static const char *watched(void)
     {
         if (sub[GAMES] == G_SETUP)
             id[0] = 0;
-        else if (sub[GAMES] == G_ONLINE || sub[GAMES] == G_LSO)
+        else if (sub[GAMES] == G_ONLINE || sub[GAMES] == G_LSO || sub[GAMES] == G_FN || sub[GAMES] == G_MC)
             snprintf(id, sizeof id, "o:");
         else
             snprintf(id, sizeof id, "s:%s", game_ids[sub[GAMES]]);

@@ -3,6 +3,21 @@
 All notable changes to Lobbyjack. Newest first. Versions are the `VERSION`
 file / `LP_RELEASE`, matching the git tags.
 
+## 0.9.54
+- Launch now tries every installed copy of a game, not just the first one
+  found. If you have two copies of the same game (e.g. a dead/leftover install
+  and a working one), and the first won't boot, Lobbyjack falls back to the
+  next until one starts, instead of giving up with "Couldn't start the game".
+  Fixes Advanced Warfare not launching when a stub CUSA00803 was picked ahead
+  of the working CUSA00851. The jump-to-Multiplayer skip now follows the copy
+  that actually booted.
+- Fortnite and Minecraft moved out of the "More online" list into their own
+  tabs under Games (alongside Los Santos Online and Quake III), each with a
+  short description so the tab doesn't look empty.
+- Server rows now show the best game version in the right-hand box, above Join
+  (e.g. "v1.24 · 42 ms"), for CoD-x and the other servers that have a known
+  required version.
+
 ## 0.9.53
 - Black Ops III tab now points to BOIII's own in-game server browser instead of
   a partial server list and a Join that can't connect. BO3 runs on BOIII

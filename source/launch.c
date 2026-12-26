@@ -28,18 +28,22 @@ int sceLncUtilLaunchApp(const char *title, const char *argv[], struct launch *p)
 
 static char waiting[10];
 
+#define MAX_COPIES 6
+static char copies[MAX_COPIES][10]; /* every installed copy of the game to try, in turn */
+static int ncopies;
+static int do_skip; /* a CoD game, so jump it to Multiplayer once it's up */
+
 static int looked_at; /* PS4 games seen, for the message when none fits */
 
-static int installed_in(const char *folder, const char *word, char id[10], int tell)
+static void installed_in(const char *folder, const char *word, char ids[][10], int *n, int tell)
 {
     DIR *d = opendir(folder);
     struct dirent *e;
-    int found = 0;
 
     if (tell)
         dbg("[launch] looking in %s%s", folder, d ? "" : ", which can't be opened");
 
-    while (d && !found && (e = readdir(d)) != NULL)
+    while (d && *n < MAX_COPIES && (e = readdir(d)) != NULL)
     {
         char name[64];
 
@@ -58,28 +62,40 @@ static int installed_in(const char *folder, const char *word, char id[10], int t
 
         const char *plugin = al_plugin(name);
 
-        found = plugin && plugin[0] == 'C' && strcasestr(name, word);
+        if (!plugin || plugin[0] != 'C' || !strcasestr(name, word))
+            continue;
 
-        if (found)
-            snprintf(id, 10, "%s", e->d_name);
+        int seen = 0;
+
+        for (int j = 0; j < *n; j++)
+            seen |= !strcmp(ids[j], e->d_name);
+
+        if (!seen)
+            snprintf(ids[(*n)++], 10, "%s", e->d_name);
     }
 
     if (d)
         closedir(d);
-
-    return found;
 }
 
-static int installed(const char *word, char id[10])
+/* Collect every installed copy of the game, newest-first order left as found.
+   Returns how many; the caller tries each in turn, since one copy may be a
+   dead stub that won't boot while another is the real, working install. */
+static int installed(const char *word, char ids[][10])
 {
+    int n = 0;
+
     looked_at = 0;
 
     for (int tell = 0; tell < 2; tell++) /* once quietly, then again for the log */
-        for (int i = 0; al_folders[i]; i++)
-            if (installed_in(al_folders[i], word, id, tell))
-                return 1;
+    {
+        n = 0;
 
-    return 0;
+        for (int i = 0; al_folders[i] && n < MAX_COPIES; i++)
+            installed_in(al_folders[i], word, ids, &n, tell);
+    }
+
+    return n;
 }
 
 static int with_psxnet;
@@ -103,14 +119,30 @@ static void *launch_thread(void *unused)
         sceUserServiceGetForegroundUser(&user);
 
         struct launch p = {sizeof p, user, 0, 0, 0};
-        int rc = sceLncUtilLaunchApp(waiting, none, &p), again = 0;
+        int ok = 0;
 
-        if (rc < 0)
-            again = sceSystemServiceLaunchApp(waiting, none, &p);
+        for (int c = 0; c < ncopies && !ok; c++)
+        {
+            int rc = sceLncUtilLaunchApp(copies[c], none, &p), again = 0;
 
-        dbg("[launch] %s: %#x %#x", waiting, (unsigned)rc, (unsigned)again);
+            if (rc < 0)
+                again = sceSystemServiceLaunchApp(copies[c], none, &p);
 
-        if (rc < 0 && again < 0)
+            dbg("[launch] %s: %#x %#x", copies[c], (unsigned)rc, (unsigned)again);
+
+            if (rc >= 0 || again >= 0)
+            {
+                ok = 1;
+                strcpy(waiting, copies[c]); /* the copy that actually booted */
+
+                if (do_skip)
+                    sk_start(copies[c]);
+            }
+            else if (c + 1 < ncopies)
+                dbg("[launch] that copy wouldn't start; trying another");
+        }
+
+        if (!ok)
             notify("Couldn't start the game. Start it from the home screen");
     }
 
@@ -149,6 +181,8 @@ const char *lp_launch(const char *game)
     if (bl_open_game(open))
         return "Close the game that's open first";
 
+    ncopies = 0;
+
     if (game[0] == 'o' && game[1])
     {
         const char *no = ol_prepare(game, id);
@@ -174,17 +208,27 @@ const char *lp_launch(const char *game)
     {
         const char *find = cod_name(game);
 
-        if (!find || !installed(find, id))
+        if (!find || !(ncopies = installed(find, copies)))
             {
             static char wrong[120];
 
             snprintf(wrong, sizeof wrong, "Couldn't find it among %d PS4 games. Start it from the home screen", looked_at);
             return wrong;
         }
+
+        strcpy(id, copies[0]);
+    }
+
+    if (!ncopies) /* a single-id game (online, Quake, RetroArch and the rest) */
+    {
+        strcpy(copies[0], id);
+        ncopies = 1;
     }
 
     const char *word = cod_name(game);
     const char *wrong = word ? al_prepare(word) : NULL;
+
+    do_skip = word != NULL; /* only CoD games get the jump-to-Multiplayer skip */
 
     with_psxnet = !strcmp(game, "gta6");
 
@@ -206,9 +250,6 @@ const char *lp_launch(const char *game)
     }
 
     pthread_detach(t);
-
-    if (word)
-        sk_start(id);
 
     if (ol_plugin(game))
         ol_watch(id, 90);

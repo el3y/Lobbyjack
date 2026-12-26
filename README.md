@@ -19,7 +19,7 @@ Play LAN games over the internet on a jailbroken PS5 or PS4, without other playe
 
 Lobbyjack is built on [BetterLAN](https://github.com/ItsJokerZz/BetterLAN-Client) by ItsJokerZz, which does the hard part: catching a game's LAN traffic and handing other players' traffic back to it. This version changes how consoles connect to each other.
 
-**Status: 0.9.47, early test.** Modern Warfare Remastered joins Ghosts and Advanced Warfare on their own CoD-x tab with live public servers. Settings has a **View log** row (and a browser-copyable full log) to make bug reports easy, and every push now runs the full test suite and a payload build in CI. See [CHANGELOG.md](CHANGELOG.md) for the full history.
+**Status: 0.9.54, early test.** CoD-x covers Ghosts, Advanced Warfare, Modern Warfare Remastered and Black Ops III on live public servers; Los Santos Online, Quake III, Fortnite and Minecraft each have their own tab under Games. Launch now tries every installed copy of a game so a dead duplicate can't block the working one, and server rows show the game version to run. Settings has a **View log** row (and a browser-copyable full log) to make bug reports easy, and every push runs the full test suite and a payload build in CI. See [CHANGELOG.md](CHANGELOG.md) for the full history.
 
 ## What's different from BetterLAN
 
