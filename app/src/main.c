@@ -43,13 +43,13 @@ static uint64_t look_held; /* just changed here, so don't go back to what the pa
 
 static const char *const tabs[TABS] = {"CoD-x", "Games", "PSXNet", "XeMoNet", "Emulators", "Recomp", "LAN rooms", "Game list", "Friends", "Settings", "Thanks"};
 
-static const char *subs[3][6] = {{"Ghosts", "Advanced Warfare", "MW Remastered"},
+static const char *subs[3][6] = {{"Ghosts", "Advanced Warfare", "MW Remastered", "Black Ops III"},
                                  {"Los Santos Online", "Quake III", "More online", "Setup"},
                                  {"RetroArch", "Switch", "Xbox 360", "PS3", "Dreamcast"}};
-static const int nsubs[3] = {3, 4, 5};
+static const int nsubs[3] = {4, 4, 5};
 enum { G_LSO = 0, G_ONLINE = 2, G_SETUP = 3 }; /* GAMES sub-tabs that aren't server-browser games */
 
-static const char *codx_ids[3] = {"iw6", "s1", "h1"};                  /* CoD-x server-browser games */
+static const char *codx_ids[4] = {"iw6", "s1", "h1", "t7"};            /* CoD-x server-browser games */
 static const char *game_ids[4] = {"", "q3", "", ""};                   /* Games subs: LSO, Quake, More online, Setup */
 static const char *emu_ids[5] = {"ra", "nx", "x360", "", ""};
 
@@ -136,7 +136,7 @@ static struct row *info(const char *name, const char *status, int icon, const ch
 
 static const char *game_name(const char *id)
 {
-    return !strcmp(id, "iw6") ? "Ghosts" : !strcmp(id, "s1") ? "Advanced Warfare" : !strcmp(id, "h1") ? "MW Remastered" : !strcmp(id, "q3") ? "Quake III"
+    return !strcmp(id, "iw6") ? "Ghosts" : !strcmp(id, "s1") ? "Advanced Warfare" : !strcmp(id, "h1") ? "MW Remastered" : !strcmp(id, "t7") ? "Black Ops III" : !strcmp(id, "q3") ? "Quake III"
          : !strcmp(id, "gta6") ? "GTA VI" : !strcmp(id, "ra") ? "RetroArch" : !strcmp(id, "dc") ? "PSFlyCast" : !strcmp(id, "ps3") ? "PS5SX3" : !strcmp(id, "x360") ? "PS5X360" : "Playtendoh";
 }
 
@@ -435,7 +435,8 @@ static void build_server(const char *g)
     {
         struct row *r = info("How it works", "", I_WARN, !strcmp(g, "iw6") ? "These are live public servers with PC players.\n\nGhosts needs version 1.21, and CoD-x.sprx in /data/nexHEN/plugins. Lobbyjack loads it for you, and it closes with the game."
             : !strcmp(g, "s1") ? "These are live public servers with PC players.\n\nAdvanced Warfare needs version 1.24, and CoD-x.sprx in /data/nexHEN/plugins. Lobbyjack loads it for you, and it closes with the game."
-            : !strcmp(g, "h1") ? "These are live public servers with PC players.\n\nModern Warfare Remastered needs CoD-x.sprx in /data/nexHEN/plugins. Lobbyjack loads it for you, and it closes with the game."
+            : !strcmp(g, "h1") ? "These are live public servers with PC players.\n\nModern Warfare Remastered needs version 1.15, and CoD-x.sprx in /data/nexHEN/plugins. Lobbyjack loads it for you, and it closes with the game."
+            : !strcmp(g, "t7") ? "These are live public servers with PC players.\n\nBlack Ops III needs version 1.33, and CoD-x.sprx in /data/nexHEN/plugins. Lobbyjack loads it for you, and it closes with the game. For custom maps, turn on nexHEN's Extra Memory for PS4 Games."
             : "These are live public servers with PC players.\n\nYou need PS5_Quake3e installed, with your own game files.");
 
         if (quiet)

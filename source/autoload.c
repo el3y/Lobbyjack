@@ -51,7 +51,8 @@ const char *al_plugin(const char *game)
     if (!strstr(words, " call of duty"))
         return NULL;
 
-    if (strstr(words, " ghosts ") || strstr(words, " advanced warfare ") || strstr(words, " modern warfare remastered "))
+    if (strstr(words, " ghosts ") || strstr(words, " advanced warfare ") || strstr(words, " modern warfare remastered ") ||
+        strstr(words, " black ops iii "))
         return "CoD-x.sprx";
 
     const char *ops = strstr(words, " black ops ");
@@ -59,7 +60,7 @@ const char *al_plugin(const char *game)
     if (!ops)
         return NULL;
 
-    /* only the first two: III, 4, Cold War, 6 and later are other games */
+    /* DeadOps covers the first two only; III is CoD-x (handled above), 4, Cold War, 6 and later are other games */
     ops += 11;
 
     return !*ops || !strncmp(ops, "ii ", 3) || !strncmp(ops, "2 ", 2) ? "DeadOps.sprx" : NULL;

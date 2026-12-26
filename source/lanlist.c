@@ -21,7 +21,7 @@
 static const struct { const char *group, *name, *words, *without, *players, *system, *version, *note; int tested; } games[] = {
     {"Call of Duty", "Ghosts", "call of duty|ghosts", "", "", "PS4", "1.21", "The version CoD-x needs too, so the public servers work as well.", 1},
     {"Call of Duty", "Advanced Warfare", "call of duty|advanced warfare", "", "", "PS4", "1.24", "The version CoD-x needs too, so the public servers work as well.", 1},
-    {"Call of Duty", "Black Ops III", "call of duty|black ops iii", "", "2 on each console", "PS4", "", "Some people could only see the other console's game after switching to a different PS5 user.", 1},
+    {"Call of Duty", "Black Ops III", "call of duty|black ops iii", "", "", "PS4", "1.33", "The version CoD-x needs too, so the public servers work as well.", 1},
     {"Call of Duty", "Infinite Warfare", "call of duty|infinite warfare", "", "12 versus, 4 in co-op, 2 on each console", "PS4", "", "", 1},
     {"Call of Duty", "WWII", "call of duty|wwii", "", "4, with 2 on each console", "PS4", "", "", 1},
     {"Call of Duty", "Modern Warfare Remastered", "modern warfare remastered", "campaign", "", "PS4", "1.15", "The version CoD-x needs too, so the public servers work as well.", 1},

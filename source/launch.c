@@ -132,6 +132,9 @@ static const char *cod_name(const char *game)
     if (!strcmp(game, "h1"))
         return "Modern Warfare Remastered";
 
+    if (!strcmp(game, "t7"))
+        return "Black Ops III";
+
     return NULL;
 }
 

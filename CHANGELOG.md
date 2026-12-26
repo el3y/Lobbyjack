@@ -3,6 +3,14 @@
 All notable changes to Lobbyjack. Newest first. Versions are the `VERSION`
 file / `LP_RELEASE`, matching the git tags.
 
+## 0.9.51
+- Black Ops III (T7) added to the CoD-x tab, with CoD-x v4.00 bundled. Pick it
+  for one-click launch and its public server list (through the T7 aggregator,
+  since BO3 follows BOIII rather than the master the other three share). Needs
+  game version 1.33; turn on nexHEN's Extra Memory for PS4 Games for custom maps.
+  The bundled v4.00 plugin also fixes the Modern Warfare Remastered multiplayer
+  crash and the empty Find Game screen.
+
 ## 0.9.50
 - Launch any regional copy of the CoD games. The app finds an installed game by
   its real title rather than a fixed content-id list, and no longer skips a copy

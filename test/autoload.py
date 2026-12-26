@@ -8,7 +8,7 @@ def check(n, c, i=''):
 run = lambda *a: subprocess.run([exe, *map(str, a)], capture_output=True, text=True).stdout.strip()
 print('\n-- plugins with games')
 for name, want in {'Call of Duty: Ghosts': 'CoD-x.sprx', 'Call of Duty(R): Ghosts': 'CoD-x.sprx', 'Call of Duty: Advanced Warfare': 'CoD-x.sprx', 'Call of Duty: Black Ops': 'DeadOps.sprx', 'Call of Duty: Black Ops II': 'DeadOps.sprx', 'CALL OF DUTY BLACK OPS 2': 'DeadOps.sprx',
-                   'Call of Duty: Black Ops III': '-', 'Call of Duty: Black Ops 4': '-', 'Call of Duty: Black Ops Cold War': '-', 'Call of Duty: Black Ops 6': '-', 'Call of Duty: Infinite Warfare': '-', 'Ghosts of Somewhere': '-', '': '-', 'x' * 500: '-'}.items():
+                   'Call of Duty: Black Ops III': 'CoD-x.sprx', 'Call of Duty: Black Ops 4': '-', 'Call of Duty: Black Ops Cold War': '-', 'Call of Duty: Black Ops 6': '-', 'Call of Duty: Infinite Warfare': '-', 'Ghosts of Somewhere': '-', '': '-', 'x' * 500: '-'}.items():
     got = run('name', name); check(f'{name[:40] or "(no name)"} gets {want}', got == want, got)
 seen = []
 def serve(reply):
