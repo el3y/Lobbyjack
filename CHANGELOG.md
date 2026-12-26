@@ -3,6 +3,12 @@
 All notable changes to Lobbyjack. Newest first. Versions are the `VERSION`
 file / `LP_RELEASE`, matching the git tags.
 
+## 0.9.52
+- Fortnite (EZFN): recognise and boot the standalone EZFN PS5 package
+  (EZFN12610, version 1.00) from the More online list, not just retail
+  Fortnite. The online-game scan now also sees EZFN##### folders, which it
+  skipped before because it only looked at CUSA (PS4) games.
+
 ## 0.9.51
 - Black Ops III (T7) added to the CoD-x tab, with CoD-x v4.00 bundled. Pick it
   for one-click launch and its public server list (through the T7 aggregator,

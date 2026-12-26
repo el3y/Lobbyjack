@@ -42,7 +42,7 @@ static const struct { const char *name, *ids, *versions, *service; } games[] = {
     {"Expeditions: A MudRunner Game", "CUSA44233", "1.22", "XeMoNet"},
     {"Farming Simulator 15", "CUSA01565", "1.02", "XeMoNet"},
     {"Farming Simulator 22", "CUSA25359", "1.30", "XeMoNet"},
-    {"Fortnite", "CUSA07022", "2.02", "EZFN"},
+    {"Fortnite", "CUSA07022 EZFN12610", "2.02 or 1.00", "EZFN"},
     {"Ghost of Tsushima: Legends", "CUSA13323", "2.24", "XeMoNet"},
     {"Ghost Recon Wildlands", "CUSA02819", "1.31", "XeMoNet"},
     {"Gran Turismo 7", "CUSA24769", "1.00", "XeMoNet"},
@@ -351,8 +351,8 @@ static void look(void)
             char name[128], id[10];
             int listed = 0, best = 0, match[COUNT];
 
-            if (strncmp(e->d_name, "CUSA", 4) || strlen(e->d_name) != 9)
-                continue;
+            if ((strncmp(e->d_name, "CUSA", 4) && strncmp(e->d_name, "EZFN", 4)) || strlen(e->d_name) != 9)
+                continue; /* PS4 games are CUSA; the standalone EZFN Fortnite package is EZFN##### */
 
             snprintf(id, sizeof id, "%.9s", e->d_name);
 
