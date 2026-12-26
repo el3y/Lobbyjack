@@ -3,6 +3,12 @@
 All notable changes to Lobbyjack. Newest first. Versions are the `VERSION`
 file / `LP_RELEASE`, matching the git tags.
 
+## 0.9.49
+- Record the game versions CoD-x needs, in the how-to and the in-game list:
+  Ghosts 1.21, Advanced Warfare 1.24, Modern Warfare Remastered 1.15. The
+  game must be on that exact version; a different one (a base 1.00 install
+  included) crashes on boot or when opening Multiplayer.
+
 ## 0.9.48
 - Server lists fall back to the [gameserve.rs](https://gameserve.rs) HTTPS API
   when a game's own UDP master answers nothing, so the list can still fill if a

@@ -24,7 +24,7 @@ static const struct { const char *group, *name, *words, *without, *players, *sys
     {"Call of Duty", "Black Ops III", "call of duty|black ops iii", "", "2 on each console", "PS4", "", "Some people could only see the other console's game after switching to a different PS5 user.", 1},
     {"Call of Duty", "Infinite Warfare", "call of duty|infinite warfare", "", "12 versus, 4 in co-op, 2 on each console", "PS4", "", "", 1},
     {"Call of Duty", "WWII", "call of duty|wwii", "", "4, with 2 on each console", "PS4", "", "", 1},
-    {"Call of Duty", "Modern Warfare Remastered", "modern warfare remastered", "campaign", "", "PS4", "", "Works with CoD-x, so the public servers work too.", 1},
+    {"Call of Duty", "Modern Warfare Remastered", "modern warfare remastered", "campaign", "", "PS4", "1.15", "The version CoD-x needs too, so the public servers work as well.", 1},
     {"Call of Duty", "Modern Warfare (2019)", "call of duty|modern warfare", "remastered|ii|iii|2|3|advanced|infinite", "", "PS4", "", "", 1},
     {"Call of Duty", "Black Ops Cold War", "black ops cold war", "", "", "PS4", "", "", 1},
     {"Co-op", "Borderlands 2", "borderlands 2", "", "4", "PS4", "", "Part of The Handsome Collection.", 1},
