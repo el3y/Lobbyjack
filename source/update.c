@@ -16,6 +16,7 @@
 #include "rooms.h"  /* lp_fetch */
 #include "notify.h"
 #include "log.h"
+#include "web.h"
 
 /* Pull the first "a.b.c" out of a string into three numbers, skipping a leading
  * 'v' or other non-digit. Missing parts read as 0, and anything after (like a
@@ -58,6 +59,7 @@ static void *run(void *arg)
 
     three(latest, there);
     three(LP_RELEASE, here);
+    snprintf(up_latest, sizeof up_latest, "%d.%d.%d", there[0], there[1], there[2]); /* for the Settings screen */
 
     if (is_newer(there, here))
     {

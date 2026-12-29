@@ -50,6 +50,7 @@ void bl_end_other_copies(void);
 #include <unistd.h>
 
 int lp_web_port = LP_WEB_PORT;
+char up_latest[32]; /* the newest release the update check saw, or "" when it hasn't answered */
 const char *lp_port_file = "/data/LANParty/port.txt"; /* where we record the menu port the app should use */
 uint32_t lp_home_ip;
 volatile int lp_tv_views; /* how often the TV has loaded the menu */
@@ -440,6 +441,8 @@ static void serve(int c)
 
         reply(c, "200 OK", "text/plain", tail, k);
     }
+    else if (!strncmp(req, "GET /api/latest ", 16))
+        reply(c, "200 OK", "text/plain", up_latest, strlen(up_latest));
     else if (!strncmp(req, "GET /log ", 9))
     {
         /* The full log as plain text, so it can be opened and copied from a phone browser on the
@@ -599,6 +602,7 @@ void *lp_web_thread(void *arg)
         if (!ok)
         {
             lp_log("[menu] could not take any menu port from %d to %d, errno=%d", base, base + 12, errno);
+            lp_toast("Lobbyjack: the menu couldn't start. Restart the console, then load it again");
             close(s);
             return NULL;
         }
@@ -606,6 +610,13 @@ void *lp_web_thread(void *arg)
             lp_log("[menu] serving on %d because a stuck copy is holding %d", lp_web_port, base);
 
         lp_port_write();
+
+        /* told only now, so the address has the port the menu really took */
+        char home[INET_ADDRSTRLEN] = "?";
+        struct in_addr h = {lp_home_ip};
+
+        inet_ntop(AF_INET, &h, home, sizeof home);
+        lp_toast("Lobbyjack menu: http://%s:%d", home, lp_web_port);
     }
 
     while (!*quit)

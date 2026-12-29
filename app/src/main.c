@@ -23,7 +23,7 @@ enum { NONE, PLAY, FORGET, START, NXJOIN, HOST, HOSTIP, JOINCODE, ENDFRIENDS, KI
 
 struct row
 {
-    char name[72], status[48], right[172], tag[20], detail[900], addr[48], arg[8];
+    char name[72], status[48], right[172], tag[24], detail[900], addr[48], arg[8];
     int icon, face, dim, locked, id, warn, look, qr; /* qr: 1 + which in qrs */
     char pic[17], ask[48];
     struct { char label[28]; int act; } btn[3];
@@ -44,13 +44,13 @@ static uint64_t look_held; /* just changed here, so don't go back to what the pa
 static const char *const tabs[TABS] = {"CoD-x", "Games", "PSXNet", "XeMoNet", "Emulators", "Recomp", "LAN rooms", "Game list", "Friends", "Settings", "Thanks"};
 
 static const char *subs[3][6] = {{"Ghosts", "Advanced Warfare", "MW Remastered", "Black Ops III"},
-                                 {"Los Santos Online", "Quake III", "Fortnite", "Minecraft", "More online", "Setup"},
+                                 {"Los Santos Online", "Quake III", "Fortnite", "Minecraft", "Setup"},
                                  {"RetroArch", "Switch", "Xbox 360", "PS3", "Dreamcast"}};
-static const int nsubs[3] = {4, 6, 5};
-enum { G_LSO = 0, G_FN = 2, G_MC = 3, G_ONLINE = 4, G_SETUP = 5 }; /* GAMES sub-tabs that aren't server-browser games */
+static const int nsubs[3] = {4, 5, 5};
+enum { G_LSO = 0, G_FN = 2, G_MC = 3, G_SETUP = 4 }; /* GAMES sub-tabs that aren't server-browser games */
 
 static const char *codx_ids[4] = {"iw6", "s1", "h1", "t7"};            /* CoD-x server-browser games */
-static const char *game_ids[6] = {"", "q3", "", "", "", ""};           /* Games subs: LSO, Quake, Fortnite, Minecraft, More online, Setup */
+static const char *game_ids[5] = {"", "q3", "", "", ""};               /* Games subs: LSO, Quake, Fortnite, Minecraft, Setup */
 static const char *emu_ids[5] = {"ra", "nx", "x360", "", ""};
 
 /* Only CoD-x, Games and Emulators have a sub-menu row. These keep that test tied to the tab
@@ -222,7 +222,7 @@ static void build_online(void)
     for (int pass = 0; pass < 2; pass++) /* what's installed first */
         for (const char *g = js_first(js_get(l, "games")); g && nrows < ROWS; g = js_next(g))
         {
-            char service[24], version[20], have[16], ids[24], name[72], key[16];
+            char service[24], version[24], have[16], ids[24], name[72], key[16];
             int fits = js_int(g, "fits"), other = js_int(g, "other");
 
             if (js_int(g, "hidden"))
@@ -233,16 +233,10 @@ static void build_online(void)
 
             js_text(g, "service", service, sizeof service);
 
-            if (!strcmp(service, "XeMoNet") != (tab == XEMONET))
-                continue;
-
-            if (!strcmp(service, "Los Santos Online") || !strcmp(service, "EZFN"))
-                continue; /* these have their own tab in Games */
+            if (strcmp(service, "XeMoNet"))
+                continue; /* the other services have their own tabs in Games */
 
             js_text(g, "name", name, sizeof name);
-
-            if (strstr(name, "Minecraft"))
-                continue; /* Minecraft has its own tab in Games */
             js_text(g, "version", version, sizeof version);
             js_text(g, "have", have, sizeof have);
             js_text(g, "ids", ids, sizeof ids);
@@ -279,7 +273,7 @@ static void build_online(void)
                 act(r, START, fits && !other ? "Play" : "Play anyway");
         }
 
-    snprintf(foot, sizeof foot, tab == XEMONET ? "%d games, %d on this console. Made for PS4. The first one tried on a PS5 crashed." : "%d games, %d on this console. XeMoNet's games have their own tab.", count, here);
+    snprintf(foot, sizeof foot, "%d games, %d on this console. Made for PS4, so not every one runs on a PS5.", count, here);
 }
 
 static void build_setup(void)
@@ -287,14 +281,14 @@ static void build_setup(void)
     /* icon, name, what it's for, what to do, which QR code */
     static const struct { const char *name, *status, *detail; int qr; } s[] = {
         {"Block Sony first", "Important", "Going online on a jailbroken console can get it banned by Sony - consoles have been banned just for connecting. Before you use any online feature, stop yours from reaching Sony's servers.\n\nBest: run Pi-hole or AdGuard on your network with a PSN blocklist (github.com/djdarien/ps4updateblock, covers PS4 and PS5) and set the console's DNS to it in Settings, Network.\n\nSimpler: set DNS manually to a community PSN-block resolver, e.g. Primary 62.210.38.117, Secondary 0.0.0.0 - check it still works first, a dead one causes NW-31297-2 errors.\n\nThis doesn't affect XeMoNet, Los Santos Online, RPCN or the other fan servers - they use their own servers, not Sony's.", 0},
-        {"1. CoD-x and DeadOps", "Included", "For Ghosts, Advanced Warfare and Modern Warfare Remastered (CoD-x), and Black Ops and Black Ops II (DeadOps).\n\nCoD-x.sprx comes with the download - copy it to /data/nexHEN/plugins. DeadOps comes from its own release. Lobbyjack loads the right one when you start a game. No account needed.", 0},
+        {"1. CoD-x and DeadOps", "Included", "For Ghosts, Advanced Warfare, Modern Warfare Remastered and Black Ops III (CoD-x), and Black Ops and Black Ops II (DeadOps).\n\nCoD-x.sprx comes with the download - copy it to /data/nexHEN/plugins. DeadOps comes from its own release. Lobbyjack loads the right one when you start a game. No account needed.", 0},
         {"2. XeMoNet", "Free account", "Sign in with Discord for your own key and XeMo.prx. Put the .prx on a USB stick or in /data/nexHEN/plugins. Never share the key.", 1},
-        {"3. EZFN", "Free account", "For Fortnite 7.40, update 2.02. Make the account, then sign in inside the game. No plugin needed.", 2},
+        {"3. EZFN", "Free account", "For Fortnite: the standalone EZFN package, or retail Fortnite 7.40 at update 2.02. Make the account, then sign in inside the game. No plugin needed.", 2},
         {"4. PSXNet", "Free account", "For GTA VI. Put psxnet.elf in /data/nexHEN/payloads, then follow the site's steps.", 3},
-        {"5. Los Santos Online", "Account", "For GTA V PS4 1.52, 1.53 or 1.57. Use the Los Santos Online PS4 install app: it sets up the plugin and gives you a console link code. Save that code as /data/bluesphere/bluesphere.txt and put the plugin file in /data. Then open the Los Santos Online tab, by Advanced Warfare. Check if it costs anything first.", 4},
+        {"5. Los Santos Online", "Account", "For GTA V PS4 1.52, 1.53 or 1.57. Use the Los Santos Online PS4 install app: it sets up the plugin and gives you a console link code. Save that code as /data/bluesphere/bluesphere.txt and put the plugin file in /data. Then open Los Santos Online, the first tab here in Games. Check if it costs anything first.", 4},
         {"6. Nightfall", "Account", "For Minecraft PS4 Edition 1.95. Sign up on its site and follow its setup steps.", 5},
         {"7. RPCN", "Free account", "For PS3 games in PS5SX3. Make the account inside PS5SX3. The site shows which games have players.", 6},
-        {"No account needed", "", "Friends rooms, Ghosts, Advanced Warfare, Quake III, RetroArch, Dreamcast and the Recomp games.\n\nUse a new password for every account, and never your PSN one.", 0}};
+        {"No account needed", "", "Friends rooms, the CoD-x games, Quake III, RetroArch, Dreamcast and the Recomp games.\n\nUse a new password for every account, and never your PSN one.", 0}};
 
     for (size_t i = 0; i < sizeof s / sizeof *s; i++)
         info(s[i].name, s[i].status, i == 0 ? I_WARN : s[i].qr ? I_GLOBE : I_PAD, s[i].detail)->qr = s[i].qr;
@@ -307,14 +301,6 @@ static void build_lso(void)
     const char *l = strcmp(net_list_id, "o:") ? "" : net_list;
     int count = 0;
 
-    busy_list = !l[0];
-
-    if (busy_list)
-    {
-        snprintf(foot, sizeof foot, "Looking");
-        return;
-    }
-
     struct row *r = info("Los Santos Online", "GTA V online, powered by BlueSphere", I_GLOBE, "");
 
     snprintf(r->detail, sizeof r->detail,
@@ -325,11 +311,18 @@ static void build_lso(void)
              "4. Press X on GTA V below. Lobbyjack loads it into the game and turns XeMoNet off for GTA V so they don't clash.\n\n"
              "It can take a minute to hook (kstuff), and it's still alpha, so it won't catch every time.");
     r->qr = 4;
+    busy_list = !l[0];
+
+    if (busy_list) /* the description is there to read while the games are looked up */
+    {
+        snprintf(foot, sizeof foot, "Looking for GTA V");
+        return;
+    }
 
     for (int pass = 0; pass < 2; pass++)
         for (const char *g = js_first(js_get(l, "games")); g && nrows < ROWS; g = js_next(g))
         {
-            char service[24], version[20], have[16], ids[24], name[72], key[16];
+            char service[24], version[24], have[16], ids[24], name[72], key[16];
             int fits = js_int(g, "fits"), other = js_int(g, "other");
 
             if (js_int(g, "hidden") || js_int(g, "here") == pass)
@@ -375,24 +368,23 @@ static void build_lso(void)
 static void build_service_game(const char *match, const char *title, const char *blurb, const char *detail)
 {
     const char *l = strcmp(net_list_id, "o:") ? "" : net_list;
-    int here = 0;
-
-    busy_list = !l[0];
-
-    if (busy_list)
-    {
-        snprintf(foot, sizeof foot, "Looking");
-        return;
-    }
+    int here = 0, plugin = js_int(l, "plugin");
 
     struct row *r = info(title, blurb, I_GLOBE, "");
 
     snprintf(r->detail, sizeof r->detail, "%s", detail);
+    busy_list = !l[0];
+
+    if (busy_list) /* the description is there to read while the games are looked up */
+    {
+        snprintf(foot, sizeof foot, "Looking for %s", title);
+        return;
+    }
 
     for (int pass = 0; pass < 2; pass++)
         for (const char *g = js_first(js_get(l, "games")); g && nrows < ROWS; g = js_next(g))
         {
-            char service[24], version[20], have[16], ids[24], name[72], key[16];
+            char service[24], version[24], have[16], ids[24], name[72], key[16];
             int fits = js_int(g, "fits"), other = js_int(g, "other");
 
             if (js_int(g, "hidden") || js_int(g, "here") == pass)
@@ -410,18 +402,25 @@ static void build_service_game(const char *match, const char *title, const char 
             snprintf(key, sizeof key, "o%d", js_int(g, "i"));
 
             struct row *rr = add(key, name);
+            int needs = !strcmp(service, "XeMoNet") && !plugin; /* XeMo.prx isn't on the console yet */
 
             here += !pass;
             rr->face = 3;
             rr->icon = -1;
             rr->dim = pass;
             snprintf(rr->arg, sizeof rr->arg, "%s", key);
-            snprintf(rr->status, sizeof rr->status, "%s", pass ? "Not installed" : !fits ? "Wrong version" : other ? "Other region" : "Ready");
+            snprintf(rr->status, sizeof rr->status, "%s", pass ? "Not installed" : needs ? "Needs plugin" : !fits ? "Wrong version" : other ? "Other region" : "Ready");
             rr->warn = !pass && strcmp(rr->status, "Ready");
             snprintf(rr->right, sizeof rr->right, "%s", service);
             snprintf(rr->tag, sizeof rr->tag, "%s", version);
             snprintf(rr->detail, sizeof rr->detail, "Online through %s\n\nNeeds version %s\n%s%s%s\n\n%s", service, version, have[0] ? "You have " : "Title ID ", have[0] ? have : ids, other ? ", another region" : "",
-                     pass ? "Not on this console. Install your own copy and Play shows up here." : "Press X to play.");
+                     pass ? "Not on this console. Install your own copy and Play shows up here."
+                     : needs ? "XeMo.prx wasn't found. Set up XeMoNet first, on its own tab."
+                     : !fits ? "It may not connect on this version, but you can try."
+                     : other ? "This region isn't on their list, so it may not connect. You can try."
+                     : !strcmp(service, "EZFN") ? "Press X to start it, then sign in with your EZFN account inside the game."
+                     : !strcmp(service, "Nightfall") ? "Set it up once with the steps from nightfall-lce.com. Then press X and use the game's own online menu."
+                     : "Press X. XeMoNet goes on, the game starts, and it goes off again when you leave. Use the game's own online menu.");
 
             if (!pass)
                 act(rr, START, fits && !other ? "Play" : "Play anyway");
@@ -439,7 +438,7 @@ static void build_fortnite(void)
 
 static void build_minecraft(void)
 {
-    build_service_game("Minecraft", "Minecraft", "PS4 Edition online",
+    build_service_game("Minecraft: PS4 Edition", "Minecraft", "PS4 Edition online",
                        "Minecraft: PS4 Edition online, version 1.95, through XeMoNet or Nightfall.\n\n"
                        "Set up XeMoNet first on its own tab, or Nightfall with the steps from nightfall-lce.com, then press Play on the one you set up. Use the game's own online menu after it starts.");
 }
@@ -568,12 +567,6 @@ static void build_games(void)
     if (sub[GAMES] == G_SETUP)
     {
         build_setup();
-        return;
-    }
-
-    if (sub[GAMES] == G_ONLINE)
-    {
-        build_online();
         return;
     }
 
@@ -1189,7 +1182,21 @@ static void build_settings(void)
         snprintf(r->detail + h, sizeof r->detail - (size_t)h, "%s", net_log[0] ? tail : "Nothing logged yet. Start something and it'll show up here.");
     }
 
-    info("Version", LP_RELEASE, I_COG, "Lobbyjack is free software.\n\nAnyone may use, change and share it, as long as they keep the credit to El3y, say what they changed, and share their version's source under the same licence, the GNU GPL version 3.");
+    {
+        /* The payload checks GitHub once after it starts; say here what it found. */
+        int have[3] = {0, 0, 0}, out[3] = {0, 0, 0};
+        int known = sscanf(net_latest, "%d.%d.%d", &out[0], &out[1], &out[2]) == 3 && sscanf(LP_RELEASE, "%d.%d.%d", &have[0], &have[1], &have[2]) == 3;
+        int newer = known && (out[0] != have[0] ? out[0] > have[0] : out[1] != have[1] ? out[1] > have[1] : out[2] > have[2]);
+        char status[40];
+
+        snprintf(status, sizeof status, newer ? "%s  \xc2\xb7  %s is out" : known ? "%s  \xc2\xb7  up to date" : "%s", LP_RELEASE, net_latest);
+
+        struct row *r = info("Version", status, I_COG, "");
+
+        r->warn = newer;
+        snprintf(r->detail, sizeof r->detail, "%s%s%sLobbyjack is free software.\n\nAnyone may use, change and share it, as long as they keep the credit to El3y, say what they changed, and share their version's source under the same licence, the GNU GPL version 3.",
+                 newer ? "Lobbyjack " : "", newer ? net_latest : "", newer ? " is out. Get it from github.com/el3y/Lobbyjack and copy it over this one.\n\n" : "");
+    }
 }
 
 static void build_thanks(void)
@@ -1206,6 +1213,8 @@ static void build_thanks(void)
         {"BlackBearReloaded", "The native app tools this program is packaged with, and ProsperoEden"},
         {"Mihawk", "RetroArch on PS5, which showed how a program like this works"},
         {"AlterWare", "The server list for Ghosts and Advanced Warfare"},
+        {"Aurora and H1-Mod", "The server list for Modern Warfare Remastered"},
+        {"gameserve.rs", "The backup server list, for when a game's own one is quiet"},
         {"TheSmokeSession", "GoldenEye, Perfect Dark and Frequency on PS5"},
         {"Gary Riches", "Quake III on PS5"},
         {"Ripalda", "RecompStore"},
@@ -1249,7 +1258,7 @@ static const char *watched(void)
     {
         if (sub[GAMES] == G_SETUP)
             id[0] = 0;
-        else if (sub[GAMES] == G_ONLINE || sub[GAMES] == G_LSO || sub[GAMES] == G_FN || sub[GAMES] == G_MC)
+        else if (sub[GAMES] == G_LSO || sub[GAMES] == G_FN || sub[GAMES] == G_MC)
             snprintf(id, sizeof id, "o:");
         else
             snprintf(id, sizeof id, "s:%s", game_ids[sub[GAMES]]);
@@ -1298,7 +1307,7 @@ static void build(void)
     }
 
     snprintf(ip, sizeof ip, "%s", net_address);
-    snprintf(place, sizeof place, ip[0] ? "http://%s:9040" : "%s", ip);
+    snprintf(place, sizeof place, ip[0] ? "http://%s:%d" : "%s", ip, plat_menu_port);
 
     if (net_link != LINK_OK && tab != RECOMP && tab != THANKS)
     {

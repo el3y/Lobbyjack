@@ -30,6 +30,7 @@ int al_name(const char *id, char *name, size_t size) { const char *n = !strcmp(i
 void al_version(const char *id, char *v, size_t size) { snprintf(v, size, "%s", !strcmp(id, "CUSA06014") ? "05.10" : !strcmp(id, "CUSA07202") ? "02.10" : "01.52"); }
 const char *al_prepare(const char *word) { printf("PREPARE %s\n", word); fflush(stdout); return getenv("AL_BAD"); }
 void dbg(const char *f, ...) { (void)f; }
+extern char up_latest[32];
 size_t log_recent(char *out, size_t cap) { return (size_t)snprintf(out, cap, "[app] open\n[servers] Modern Warfare Remastered: 7 listed, 7 answered\n[net] joined 9.9.9.2:27016\n"); }
 void notify(const char *fmt, ...) { va_list a; va_start(a, fmt); printf("NOTE "); vprintf(fmt, a); puts(""); fflush(stdout); va_end(a); }
 int al_list(int port, char *out, size_t size) { (void)port; snprintf(out, size, "<plugins><plugin name=\"XeMo.prx\" loaded=\"true\"/></plugins>"); return 0; }
@@ -116,6 +117,7 @@ int main(int c, char **v)
     if (getenv("OL_HIDDEN")) ol_hidden = getenv("OL_HIDDEN");
     if (getenv("OL_APPS")) { sim_apps[0] = getenv("OL_APPS"); ol_apps = sim_apps; ol_places[0] = getenv("OL_PLUGIN"); ol_places[1] = NULL; ol_home = getenv("OL_HOME"); ol_open_game = ol_game; ol_note = getenv("OL_NOTE"); ol_second = 20; ol_resume(); }
     lp_home_ip = inet_addr("192.168.1.50");
+    if (getenv("UP_LATEST")) snprintf(up_latest, sizeof up_latest, "%s", getenv("UP_LATEST"));
     fr_start(htonl(INADDR_LOOPBACK));
     if (getenv("SV_TEST")) { sv_allow_private = 1; sv_master_override = "127.0.0.1"; sv_codx_port = 18080; sv_settle_ms = 300; sv_quake_dir = getenv("SV_TEST"); }
     pthread_t w, k; pthread_create(&w, 0, lp_web_thread, (void *)(uintptr_t)&quit); pthread_create(&k, 0, keys, 0);

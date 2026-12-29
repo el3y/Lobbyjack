@@ -27,6 +27,7 @@
 pthread_mutex_t net_lock = PTHREAD_MUTEX_INITIALIZER;
 char net_state[32768], net_friends[512], net_address[20], net_list[32768], net_list_id[12];
 char net_log[4096]; /* the payload's most recent log lines, for the Settings "View log" row */
+char net_latest[32]; /* the newest release the payload has seen, "" if it doesn't know */
 static volatile int want_log; /* set while the Settings tab is open, so work() fetches the log */
 int net_link = LINK_STARTING;
 volatile unsigned net_changes = 1;
@@ -603,13 +604,17 @@ static void *work(void *unused)
             continue;
         }
 
-        if (refresh && id[0] && id[0] != 'l' && id[0] != 'o')
+        if (refresh && id[0])
         {
-            char b[24];
+            if (id[0] != 'l' && id[0] != 'o' && id[0] != 'n') /* those lists need no asking, only reading */
+            {
+                char b[24];
 
-            snprintf(b, sizeof b, "game=%s", id + 2);
-            ask(id[0] == 's' ? "servers" : id[0] == 'p' ? "psxnet" : "rooms", b, page, sizeof page);
-            next_list = 0;
+                snprintf(b, sizeof b, "game=%s", id + 2);
+                ask(id[0] == 's' ? "servers" : id[0] == 'p' ? "psxnet" : "rooms", b, page, sizeof page);
+            }
+
+            next_list = 0; /* read it now: a list just switched to used to wait out the old one's timer */
         }
 
         if (now >= next_state)
@@ -644,6 +649,17 @@ static void *work(void *unused)
                 pthread_mutex_lock(&net_lock);
                 snprintf(net_log, sizeof net_log, "%s", page);
                 net_changes++;
+                pthread_mutex_unlock(&net_lock);
+            }
+
+            if (ask("latest", NULL, page, sizeof page) == 200 && strlen(page) < sizeof net_latest && strspn(page, "0123456789.") == strlen(page))
+            {
+                pthread_mutex_lock(&net_lock);
+
+                if (strcmp(net_latest, page))
+                    net_changes++;
+
+                snprintf(net_latest, sizeof net_latest, "%s", page);
                 pthread_mutex_unlock(&net_lock);
             }
 

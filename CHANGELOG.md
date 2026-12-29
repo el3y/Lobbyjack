@@ -3,6 +3,33 @@
 All notable changes to Lobbyjack. Newest first. Versions are the `VERSION`
 file / `LP_RELEASE`, matching the git tags.
 
+## 0.9.55
+A check-over of the whole program, with the fixes it turned up.
+- Games: the "More online" tab is gone. It was left empty in 0.9.54 once Fortnite
+  and Minecraft got their own tabs. Minecraft is back in the XeMoNet list too, and
+  the Minecraft tab no longer shows Minecraft Dungeons.
+- Fortnite, Minecraft and Los Santos Online show their description straight away
+  instead of a blank screen while the games are looked up, and a tab you switch
+  to now loads at once (it could sit on "Looking" for up to four seconds).
+- Launch: when a game has more than one copy listed, the one that is really on a
+  drive is tried first, so the PS5 isn't asked to start a deleted copy (which put
+  up "Can't find what you're looking for") before the real one.
+- The menu address shown on the TV, in Settings and in the pop-up now has the
+  port the menu really took. It always said 9040, even after moving to a spare
+  port because a stuck copy held that one.
+- Settings, Version: says whether you're up to date, or which version is out.
+- Server lists: a server name from the backup web list (gameserve.rs) holding a
+  quote or backslash could break the whole list; names are cleaned now, player
+  counts are capped, and entries with no port are dropped.
+- PS3 (RPCN) player list: fixed a write past the end of a buffer when the list
+  was longer than fits. Found by fuzzing; the other readers (room lists, server
+  replies, friends messages, the menu's web server) were fuzzed too and held up.
+- Phone menu: Modern Warfare Remastered now sits with the other CoD-x games (it
+  was under the Recomp games), and the Black Ops III button is gone, as that
+  game is joined from its own in-game browser.
+- Setup and Thanks text brought up to date (Black Ops III, the EZFN package,
+  where the Los Santos Online tab is, credit for the MWR and backup lists).
+
 ## 0.9.54
 - Launch now tries every installed copy of a game, not just the first one
   found. If you have two copies of the same game (e.g. a dead/leftover install

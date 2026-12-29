@@ -233,7 +233,7 @@ static void *show_menu(void *arg)
     }
 
     if (!lp_tv_views && !quit)
-        notify("The menu didn't open here. Use http://%s:%d on your phone", home, LP_WEB_PORT);
+        notify("The menu didn't open here. Use http://%s:%d on your phone", home, lp_web_port);
 
     dbg("[menu] TV menu %s", lp_tv_views ? "loaded" : "did not load");
 
@@ -295,7 +295,6 @@ int main(void)
     static char home[INET_ADDRSTRLEN] = "?";
 
     inet_ntop(AF_INET, &primary_ip_be, home, sizeof home);
-    notify("Lobbyjack menu: http://%s:%d", home, LP_WEB_PORT);
 
     fr_start(primary_ip_be);
     lp_home_ip = primary_ip_be;

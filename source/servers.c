@@ -460,6 +460,36 @@ static const char *j_value(const char *o, const char *e, const char *key)
     return NULL;
 }
 
+/* Text from the web list is cleaned before it's kept: colour codes out, and only plain
+ * characters that are safe inside our own JSON and on the screen (a quote becomes ', a
+ * backslash /). Without this a name holding a quote or backslash broke the list the menu reads. */
+static void j_tidy(char *s, size_t size)
+{
+    char raw[200];
+    size_t w = 0;
+
+    for (size_t i = 0; s[i] && w + 1 < sizeof raw; i++)
+    {
+        if (s[i] == '^' && s[i + 1]) /* colour codes */
+        {
+            i++;
+            continue;
+        }
+
+        raw[w++] = s[i];
+    }
+
+    raw[w] = 0;
+    lp_clean_text(s, size, raw, w);
+}
+
+static int j_count(const char *v)
+{
+    int n = v ? atoi(v) : 0;
+
+    return n < 0 ? 0 : n > 999 ? 999 : n;
+}
+
 /* Fallback when a game's own master gave us nothing: ask gameserve.rs, which
  * aggregates the same public lists over HTTPS, and fill the list from its JSON.
  * Returns how many servers it found (0 on any trouble -- the caller then just
@@ -515,8 +545,8 @@ static int from_gameserve(struct game *g, struct server *list, int cap)
         {
             const char *pe = j_skip_value(v, end), *c = j_value(v, pe, "current"), *m = j_value(v, pe, "max");
 
-            s->players = c ? atoi(c) : 0;
-            s->max = m ? atoi(m) : 0;
+            s->players = j_count(c);
+            s->max = j_count(m);
         }
 
         if ((v = j_value(p, end, "map")))
@@ -535,10 +565,15 @@ static int from_gameserve(struct game *g, struct server *list, int cap)
 
             *colon = 0;
 
-            if (inet_pton(AF_INET, addr, &ia) == 1 && public_address(ia.s_addr))
+            int port = atoi(colon + 1);
+
+            j_tidy(s->name, sizeof s->name);
+            j_tidy(s->map, sizeof s->map);
+
+            if (inet_pton(AF_INET, addr, &ia) == 1 && public_address(ia.s_addr) && port > 0 && port < 65536 && s->name[0])
             {
                 s->ip = ia.s_addr;
-                s->port = (uint16_t)atoi(colon + 1);
+                s->port = (uint16_t)port;
                 s->answered = 1;
                 count++;
             }

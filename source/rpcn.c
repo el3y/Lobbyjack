@@ -121,6 +121,9 @@ size_t rpcn_parse(const char *html, char *out, size_t size)
     if (p && (p = strstr(p, "<span>")))
         total = atoi(p + 6);
 
+    if (!size)
+        return 0;
+
     n += (size_t)snprintf(out + n, size - n, "{\"total\":%d,\"games\":[", total);
 
     /* One game per table row: a game-link anchor (its text is the title),
@@ -154,8 +157,28 @@ size_t rpcn_parse(const char *html, char *out, size_t size)
             continue;
 
         json_escape(name, esc, sizeof esc);
+
+        /* Keep room for the closing "]}": a game that doesn't fit whole is left out, and so is
+         * everything after it, rather than writing past the end or leaving broken JSON. */
+        size_t was = n;
+
         n += (size_t)snprintf(out + n, size - n, "%s{\"name\":\"%s\",\"online\":%d}", count ? "," : "", esc, online);
+
+        if (n + 3 > size)
+        {
+            n = was;
+            break;
+        }
+
         count++;
+    }
+
+    if (n + 3 > size) /* not even the opening fits */
+    {
+        if (size)
+            out[0] = 0;
+
+        return 0;
     }
 
     n += (size_t)snprintf(out + n, size - n, "]}");

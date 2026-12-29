@@ -44,7 +44,10 @@ def serve(p, c): h = http.server.ThreadingHTTPServer(('127.0.0.1', p), c); threa
 # the parser: a brace in a name, and a map object that also carries its own "name".
 GS = b'{"success":true,"data":{"servers":[' \
      b'{"address":"9.9.9.9:28960","name":"{Clan} Night Crew","map":{"name":"mp_crash","display":"Crash"},"players":{"current":8,"max":18}},' \
-     b'{"address":"8.8.8.8:28961","name":"HQ 24/7","map":{"name":"mp_backlot","display":"Backlot"},"players":{"current":2,"max":12}}]}}'
+     b'{"address":"8.8.8.8:28961","name":"HQ 24/7","map":{"name":"mp_backlot","display":"Backlot"},"players":{"current":2,"max":12}},' \
+     b'{"address":"7.7.7.7:28962","name":"^1Bad \\"q\\" \\\\ name","map":{"display":"A\\"b"},"players":{"current":1,"max":-5}},' \
+     b'{"address":"6.6.6.6:0","name":"No port","players":{"current":50,"max":50}},' \
+     b'{"address":"5.5.5.5:28963","name":"Huge","players":{"current":123456789,"max":18}}]}}'
 class Gs(Other):
     def do_GET(s):
         b = GS if 'game=H1' in s.path else b'{"data":{"servers":[]}}'
@@ -65,9 +68,11 @@ check('Ghosts list shows real servers, busiest first', n == ['Best TDM b', 'Lock
 check('other games and fake replies are ignored', 'Wrong game' not in n and 'Liar' not in n); check('asks the list the way CoD-x does', asked[0] == OOB + b'getservers IW6 1 full empty')
 # MW Remastered's master answers nothing here, so the list falls back to gameserve.rs.
 h = look('h1'); hn = [v['name'] for v in h['servers']]
-check('falls back to the HTTPS list when the master is silent', hn == ['{Clan} Night Crew', 'HQ 24/7'], hn)
-check('the fallback keeps the real server name, not the map name', h['servers'][0]['name'] == '{Clan} Night Crew' and h['servers'][0]['players'] == 8 and h['servers'][0]['max'] == 18, h['servers'][0])
-check('the fallback reads the map and address', h['servers'][0].get('map') == 'Crash' and h['servers'][0]['addr'] == '9.9.9.9:28960', h['servers'][0])
+check('falls back to the HTTPS list when the master is silent', hn == ['Huge', '{Clan} Night Crew', 'HQ 24/7', "Bad 'q' / name"], hn)
+check('the fallback keeps the real server name, not the map name', h['servers'][1]['name'] == '{Clan} Night Crew' and h['servers'][1]['players'] == 8 and h['servers'][1]['max'] == 18, h['servers'][1])
+check('the fallback reads the map and address', h['servers'][1].get('map') == 'Crash' and h['servers'][1]['addr'] == '9.9.9.9:28960', h['servers'][1])
+check('quotes and backslashes in a web name cannot break the list', h['servers'][3]['name'] == "Bad 'q' / name" and h['servers'][3]['map'] == "A'b" and h['servers'][3]['max'] == 0, h['servers'][3])
+check('a web server with no port is dropped, and silly player counts are capped', 'No port' not in hn and h['servers'][0]['players'] == 999, h['servers'][0])
 j = lambda **k: api('play', **k).get('error', '')
 check('a server can be picked before the game starts', j(game='iw6', addr='127.0.0.1:41001') == '' and api('servers?game=iw6')['waiting'] == 'Best TDM b')
 check('only the game it is for shows it', api('servers?game=s1')['waiting'] == ''); api('forget', x=1); check('and can be cancelled', api('servers?game=iw6')['waiting'] == '')

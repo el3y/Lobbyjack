@@ -20,6 +20,7 @@
 
 #ifdef __PROSPERO__
 #include <dirent.h>
+#include <sys/stat.h>
 
 struct launch { uint32_t size; int user; uint32_t option; uint64_t report, check; };
 
@@ -78,9 +79,30 @@ static void installed_in(const char *folder, const char *word, char ids[][10], i
         closedir(d);
 }
 
-/* Collect every installed copy of the game, newest-first order left as found.
-   Returns how many; the caller tries each in turn, since one copy may be a
-   dead stub that won't boot while another is the real, working install. */
+/* 1 when the game itself is on a drive. A game that was deleted, or one another region's
+ * disc once showed, can leave its details behind with nothing to start. */
+static int on_drive(const char *id)
+{
+    static const char *const drives[] = {"/user/app", "/mnt/ext0/user/app", "/mnt/ext1/user/app", NULL};
+
+    for (int i = 0; drives[i]; i++)
+    {
+        char path[64];
+        struct stat st;
+
+        snprintf(path, sizeof path, "%s/%s", drives[i], id);
+
+        if (!stat(path, &st) && S_ISDIR(st.st_mode))
+            return 1;
+    }
+
+    return 0;
+}
+
+/* Collect every copy of the game the console knows of. Returns how many; the caller tries
+ * each in turn, since one may be only leftover details that won't start while another is
+ * the real, working install. Copies that are really on a drive go first, so the PS5 isn't
+ * asked to start a missing one (it puts up "Can't find what you're looking for"). */
 static int installed(const char *word, char ids[][10])
 {
     int n = 0;
@@ -94,6 +116,20 @@ static int installed(const char *word, char ids[][10])
         for (int i = 0; al_folders[i] && n < MAX_COPIES; i++)
             installed_in(al_folders[i], word, ids, &n, tell);
     }
+
+    for (int i = 0, front = 0; i < n && n > 1; i++)
+        if (on_drive(ids[i]))
+        {
+            char found[10];
+
+            /* move it up behind the others already known to be there, keeping their order */
+            memcpy(found, ids[i], sizeof found);
+            memmove(ids[front + 1], ids[front], (size_t)(i - front) * sizeof found);
+            memcpy(ids[front++], found, sizeof found);
+        }
+
+    if (n > 1)
+        dbg("[launch] %d copies of %s; trying %s first", n, word, ids[0]);
 
     return n;
 }

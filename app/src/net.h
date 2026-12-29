@@ -13,6 +13,7 @@ extern pthread_mutex_t net_lock;
 extern char net_state[32768], net_friends[512], net_address[20], net_list[32768];
 extern char net_list_id[12];
 extern char net_log[4096];
+extern char net_latest[32];
 extern int net_link;
 extern volatile unsigned net_changes;
 

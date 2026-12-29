@@ -29,7 +29,7 @@ const char *lp_show_menu(void)
         return "Lobbyjack is already on the TV";
 
     sceUserServiceInitialize(NULL);
-    snprintf(url, sizeof url, "http://127.0.0.1:%d/?tv", LP_WEB_PORT);
+    snprintf(url, sizeof url, "http://127.0.0.1:%d/?tv", lp_web_port);
 
     int r = sceSystemServiceLaunchWebBrowser(url, NULL);
 
