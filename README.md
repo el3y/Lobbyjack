@@ -19,7 +19,7 @@ Play LAN games over the internet on a jailbroken PS5 or PS4, without other playe
 
 Lobbyjack is built on [BetterLAN](https://github.com/ItsJokerZz/BetterLAN-Client) by ItsJokerZz, which does the hard part: catching a game's LAN traffic and handing other players' traffic back to it. This version changes how consoles connect to each other.
 
-**Status: 0.9.56, early test.** CoD-x covers Ghosts, Advanced Warfare, Modern Warfare Remastered and Black Ops III on live public servers; Los Santos Online, Quake III, Fortnite and Minecraft each have their own tab under Games. Launch now tries every installed copy of a game so a dead duplicate can't block the working one, and server rows show the game version to run. Settings has a **View log** row (and a browser-copyable full log) to make bug reports easy, and every push runs the full test suite and a payload build in CI. See [CHANGELOG.md](CHANGELOG.md) for the full history.
+**Status: 0.9.57, early test.** CoD-x covers Ghosts, Advanced Warfare, Modern Warfare Remastered and Black Ops III on live public servers; Los Santos Online, Quake III, Fortnite and Minecraft each have their own tab under Games. Launch now tries every installed copy of a game so a dead duplicate can't block the working one, and server rows show the game version to run. Settings has a **View log** row (and a browser-copyable full log) to make bug reports easy, and every push runs the full test suite and a payload build in CI. See [CHANGELOG.md](CHANGELOG.md) for the full history.
 
 ## What's different from BetterLAN
 
@@ -87,6 +87,7 @@ The **CoD-x** tab (first in the bar) and **Games** show live public servers with
 - **Call of Duty**, on the CoD-x tab: **Ghosts**, **Advanced Warfare** and **Modern Warfare Remastered**, each with the game at its main menu. They need [CoD-x](https://github.com/ItsJokerZz/CoD-x), which Lobbyjack loads with the game and talks to over its own on-console web console. Ghosts and Advanced Warfare use [AlterWare](https://alterware.dev)'s public servers; Modern Warfare Remastered uses [Aurora / H1-Mod](https://auroramod.dev)'s.
 - **Quake III Arena**, under Games, needs [PS5_Quake3e](https://github.com/griches/PS5_Quake3e) 1.4.0 or newer. Lobbyjack writes the server to its `cmdline.txt`, and removes it once Quake has started.
 - **World of Padman**, under Games, needs the PS5 port from [chrhaeusler/worldofpadman](https://github.com/chrhaeusler/worldofpadman) (PPSA99517). It is joined the same way as Quake.
+- **Test lists (0.9.57)**: Half-Life and Counter-Strike through [XashPS5](https://github.com/GordonProsperoMan/xash3d-ps5), and Open Arena, Team Arena, Quake III Classic and Elite Force through the PS4 packages of [ioQuake3-PS4](https://github.com/Mayo1970/ioQuake3-PS4). Written from the ports' source; not yet tried on a console.
 - **Favourites**: OPTIONS on a server keeps it at the top of its list; the last three joined are kept too. Square steps through servers with players, all servers, and only servers with room.
 
 The lists come from the same public list servers those games use. If a game's own list server can't be reached, Lobbyjack falls back to the [gameserve.rs](https://gameserve.rs) API, which aggregates the same lists. Each server you look up or join can see your internet address. The relay doesn't hide it.

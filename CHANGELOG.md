@@ -3,6 +3,24 @@
 All notable changes to Lobbyjack. Newest first. Versions are the `VERSION`
 file / `LP_RELEASE`, matching the git tags.
 
+## 0.9.57 (test build)
+New server lists, written from each port's source and checked against stand-in
+servers, but not yet tried on a console or against the live lists.
+- Half-Life and Counter-Strike, through XashPS5 (PPSA19111). The list comes
+  from the address that port's engine has built in (xash.su/server-list), and
+  each server is then asked itself: Xash's own kind with "info 49", the
+  original engine's kind with the usual Source query. Join writes
+  xash_args.txt ("-game cstrike +connect <address>", with "gs" for the original
+  engine's kind) and removes it once the game runs.
+- Open Arena, Team Arena, Quake III Classic and Elite Force, through the PS4
+  ioQuake3 packages (QUAK03002, 03001, 03003, 03004). Each asks the master,
+  port and protocol its package is compiled with; Team Arena keeps only
+  servers running the missionpack. Join writes autoexec.cfg into the game's
+  folder under /data/ioq3 and removes it after the game has had time to read it.
+- Games now has more sub-tabs than fit, so the strip slides, with < and > marks.
+- Still not added: Jedi Academy, Wolfenstein/Enemy Territory and Xonotic. No
+  PS4 or PS5 homebrew port of them turned up.
+
 ## 0.9.56
 - New: World of Padman, a free cartoon shooter on the Quake III engine, has its
   own tab under Games with live public servers and one-press Join. It needs the

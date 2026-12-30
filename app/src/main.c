@@ -20,6 +20,7 @@ enum { NONE, PLAY, FORGET, START, NXJOIN, HOST, HOSTIP, JOINCODE, ENDFRIENDS, KI
        RELAY, NAME, MAXPLAYERS, PX_START, PX_STOP, PX_PLAY, THEME, ICON, NOPICTURE, OPEN, EMPTY, SAY, INVITE, ACCEPT, SVCOFF };
 
 #define ROWS 130
+#define SUBS 12 /* the most sub-tabs any tab has */
 
 struct row
 {
@@ -31,7 +32,7 @@ struct row
 };
 
 static struct row rows[ROWS];
-static int tab_busy[6]; /* players in each sub-tab's game, -1 when not known */
+static int tab_busy[SUBS]; /* players in each sub-tab's game, -1 when not known */
 static int nrows, tab, sub[TABS], sel, top, panel, button, filter, max_friends = 4; /* filter: 0 servers with players, 1 all, 2 only ones with room */
 static char chosen[120]; /* which row is picked, so it stays picked when a list moves */
 static char foot[160], said[220];
@@ -44,14 +45,14 @@ static uint64_t look_held; /* just changed here, so don't go back to what the pa
 
 static const char *const tabs[TABS] = {"CoD-x", "Games", "PSXNet", "XeMoNet", "Emulators", "Recomp", "LAN rooms", "Game list", "Friends", "Settings", "Thanks"};
 
-static const char *subs[3][6] = {{"Ghosts", "Advanced Warfare", "MW Remastered", "Black Ops III"},
-                                 {"Los Santos Online", "Quake III", "Padman", "Fortnite", "Minecraft", "Setup"},
+static const char *subs[3][SUBS] = {{"Ghosts", "Advanced Warfare", "MW Remastered", "Black Ops III"},
+                                 {"Los Santos Online", "Quake III", "Open Arena", "Team Arena", "Q3 Classic", "Elite Force", "Padman", "Half-Life", "Counter-Strike", "Fortnite", "Minecraft", "Setup"},
                                  {"RetroArch", "Switch", "Xbox 360", "PS3", "Dreamcast"}};
-static const int nsubs[3] = {4, 6, 5};
-enum { G_LSO = 0, G_FN = 3, G_MC = 4, G_SETUP = 5 }; /* GAMES sub-tabs that aren't server-browser games */
+static const int nsubs[3] = {4, 12, 5};
+enum { G_LSO = 0, G_FN = 9, G_MC = 10, G_SETUP = 11 }; /* GAMES sub-tabs that aren't server-browser games */
 
 static const char *codx_ids[4] = {"iw6", "s1", "h1", "t7"};            /* CoD-x server-browser games */
-static const char *game_ids[6] = {"", "q3", "wop", "", "", ""};        /* Games subs: LSO, Quake, Padman, Fortnite, Minecraft, Setup */
+static const char *game_ids[SUBS] = {"", "q3", "oa", "ta", "q3c", "ef", "wop", "hl", "cs", "", "", ""}; /* Games subs, in the order of subs[1] */
 static const char *emu_ids[5] = {"ra", "nx", "x360", "", ""};
 
 /* Only CoD-x, Games and Emulators have a sub-menu row. These keep that test tied to the tab
@@ -139,7 +140,8 @@ static struct row *info(const char *name, const char *status, int icon, const ch
 
 static const char *game_name(const char *id)
 {
-    return !strcmp(id, "iw6") ? "Ghosts" : !strcmp(id, "s1") ? "Advanced Warfare" : !strcmp(id, "h1") ? "MW Remastered" : !strcmp(id, "t7") ? "Black Ops III" : !strcmp(id, "q3") ? "Quake III" : !strcmp(id, "wop") ? "World of Padman"
+    return !strcmp(id, "iw6") ? "Ghosts" : !strcmp(id, "s1") ? "Advanced Warfare" : !strcmp(id, "h1") ? "MW Remastered" : !strcmp(id, "t7") ? "Black Ops III" : !strcmp(id, "q3") ? "Quake III" : !strcmp(id, "wop") ? "World of Padman" : !strcmp(id, "oa") ? "Open Arena" : !strcmp(id, "ta") ? "Team Arena" : !strcmp(id, "q3c") ? "Quake III Classic"
+         : !strcmp(id, "ef") ? "Elite Force" : !strcmp(id, "hl") ? "Half-Life" : !strcmp(id, "cs") ? "Counter-Strike"
          : !strcmp(id, "gta6") ? "GTA VI" : !strcmp(id, "ra") ? "RetroArch" : !strcmp(id, "dc") ? "PSFlyCast" : !strcmp(id, "ps3") ? "PS5SX3" : !strcmp(id, "x360") ? "PS5X360" : "Playtendoh";
 }
 
@@ -533,6 +535,8 @@ static void build_server(const char *g)
             : !strcmp(g, "s1") ? "These are live public servers with PC players.\n\nAdvanced Warfare needs version 1.24, and CoD-x.sprx in /data/nexHEN/plugins. Lobbyjack loads it for you, and it closes with the game."
             : !strcmp(g, "h1") ? "These are live public servers with PC players.\n\nModern Warfare Remastered needs version 1.15, and CoD-x.sprx in /data/nexHEN/plugins. Lobbyjack loads it for you, and it closes with the game."
             : !strcmp(g, "t7") ? "These are live public servers with PC players.\n\nBlack Ops III needs version 1.33, and CoD-x.sprx in /data/nexHEN/plugins. Lobbyjack loads it for you, and it closes with the game. For custom maps, turn on nexHEN's Extra Memory for PS4 Games."
+            : !strcmp(g, "hl") || !strcmp(g, "cs") ? "Test build: this list hasn't been tried on a console yet.\n\nThese are live public servers with PC players. You need XashPS5 installed (title PPSA19111) with your own Half-Life or Counter-Strike files. Join starts it on the server you picked. \"Original engine\" servers are ordinary PC ones, which Xash can join if the server lets it."
+            : !strcmp(g, "oa") || !strcmp(g, "ta") || !strcmp(g, "q3c") || !strcmp(g, "ef") ? "Test build: this list hasn't been tried on a console yet.\n\nThese are live public servers with PC players. You need that game's package from ioQuake3-PS4 (a PS4 homebrew port), with its files under /data/ioq3. Whether those packages run on a PS5 is one of the things to find out."
             : !strcmp(g, "wop") ? "These are live public servers with PC players.\n\nWorld of Padman is a free cartoon shooter. You need its PS5 port installed (title PPSA99517); the game files come with it."
             : "These are live public servers with PC players.\n\nYou need PS5_Quake3e installed, with your own game files.");
 
@@ -1222,6 +1226,8 @@ static void build_thanks(void)
         {"Aurora and H1-Mod", "The server list for Modern Warfare Remastered"},
         {"gameserve.rs", "The backup server list, for when a game's own one is quiet"},
         {"PadWorld Entertainment and chrhaeusler", "World of Padman, and its PS5 port"},
+        {"FWGS and GordonProsperoMan", "Xash3D, and XashPS5 for Half-Life and Counter-Strike"},
+        {"Mayo1970", "ioQuake3-PS4: Open Arena, Team Arena, Classic and Elite Force"},
         {"TheSmokeSession", "GoldenEye, Perfect Dark and Frequency on PS5"},
         {"Gary Riches", "Quake III on PS5"},
         {"Ripalda", "RecompStore"},
@@ -1304,7 +1310,7 @@ static void build(void)
     net_summary_watch(tab == CODX || tab == GAMES);
     pthread_mutex_lock(&net_lock);
 
-    for (int i = 0; i < 6; i++) /* players in each game, for the numbers beside the sub-tabs; -1 when not known yet */
+    for (int i = 0; i < SUBS; i++) /* players in each game, for the numbers beside the sub-tabs; -1 when not known yet */
     {
         const char *id = tab == CODX && i < 4 ? codx_ids[i] : tab == GAMES ? game_ids[i] : "";
         const char *busy = id[0] ? js_get(net_summary, id) : NULL;
@@ -1718,27 +1724,60 @@ static void draw(void)
 
     if (has_subs())
     {
+        /* Games has more sub-tabs than fit, so the strip slides to keep the chosen one in view. */
+        int count = nsubs[sub_row()], wide[SUBS], first = 0, room = 1204;
+        char num[SUBS][12];
+
+        for (int i = 0; i < count; i++)
+        {
+            wide[i] = text_width(i == sub[tab] ? F_BOLD : F_TEXT, subs[sub_row()][i]);
+            num[i][0] = 0;
+
+            /* how many people are playing it right now, once the payload has looked */
+            if (tab_busy[i] >= 0)
+            {
+                snprintf(num[i], sizeof num[i], "%d", tab_busy[i]);
+                wide[i] += 10 + text_width(F_SMALL, num[i]);
+            }
+        }
+
+        for (int used = 0, i = sub[tab]; i >= 0; i--)
+        {
+            used += wide[i] + 48;
+
+            if (used - 48 > room - 40) /* the 40 leaves room for the "more this way" marks */
+                break;
+
+            first = i;
+        }
+
         x = 138;
 
-        for (int i = 0; i < nsubs[sub_row()]; i++)
+        if (first)
+        {
+            text(x, y + 14, F_TEXT, 0xff5f7396u, "<", 0);
+            x += 30;
+        }
+
+        for (int i = first; i < count; i++)
         {
             int on = i == sub[tab], w = text_width(on ? F_BOLD : F_TEXT, subs[sub_row()][i]);
+
+            if (x + wide[i] > 138 + room - (i + 1 < count ? 30 : 0))
+            {
+                text(138 + room - 14, y + 14, F_TEXT, 0xff5f7396u, ">", 0);
+                break;
+            }
+
             text(x, y + 14, on ? F_BOLD : F_TEXT, on ? WHITE : 0xff86a6d4u, subs[sub_row()][i], 0);
 
             if (on)
                 box(x, y + 59, w, 4, 2, 0xff2f8cffu, 0xff2f8cffu);
 
-            /* how many people are playing it right now, once the payload has looked */
-            if (i < 6 && tab_busy[i] >= 0)
-            {
-                char count[12];
+            if (num[i][0])
+                text(x + w + 10, y + 14, F_SMALL, tab_busy[i] ? 0xff58d68du : 0xff5f7396u, num[i], 0);
 
-                snprintf(count, sizeof count, "%d", tab_busy[i]);
-                text(x + w + 10, y + 14, F_SMALL, tab_busy[i] ? 0xff58d68du : 0xff5f7396u, count, 0);
-                w += 10 + text_width(F_SMALL, count);
-            }
-
-            x += w + 48;
+            x += wide[i] + 48;
         }
 
         box(110, y + 63, 1260, 1, 0, 0xff16356au, 0xff16356au);
@@ -2070,7 +2109,7 @@ static void results(void)
         else if (kind == R_PLAY)
         {
             snprintf(b, sizeof b, "Start %s now?", game_name(held.arg));
-            ask(START, b, !strcmp(held.arg, "q3") || !strcmp(held.arg, "wop") ? "It goes straight to the server you picked." : "It goes to Multiplayer and joins by itself, which takes a minute or two. If it stops at the first menu, choose Multiplayer.", "Start", "Not yet", 0);
+            ask(START, b, game_version(held.arg)[0] == 0 ? "It goes straight to the server you picked." : "It goes to Multiplayer and joins by itself, which takes a minute or two. If it stops at the first menu, choose Multiplayer.", "Start", "Not yet", 0);
         }
         else if (kind == R_ROOM)
         {

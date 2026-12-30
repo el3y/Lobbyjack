@@ -40,6 +40,10 @@
 
 const char *sv_quake_dir = "/data/homebrew/PPSA99319";
 const char *sv_wop_dir = "/data/homebrew/PPSA99517";
+const char *sv_xash_dir = "/data/homebrew/PPSA19111";
+const char *sv_ioq3_dir = "/data/ioq3"; /* where the PS4 ioQuake3 packages keep every flavour's files */
+int sv_late_secs = 45;                  /* how long such a game runs before its start-up file is taken away */
+const char *sv_xash_master = "https://xash.su/server-list"; /* the one address XashPS5's engine has built in */
 const char *sv_saved_path = "/data/LANParty/servers.txt"; /* favourites and the servers last joined */
 int sv_codx_port = 8080;
 int sv_allow_private;
@@ -61,6 +65,7 @@ struct server
     uint16_t port;
     uint32_t sent;
     int answered, ping, players, bots, max, locked;
+    int gs; /* a GoldSrc (original Half-Life engine) server, which Xash joins with "connect <address> gs" */
     char name[64], map[32], mode[24];
 };
 
@@ -72,6 +77,10 @@ static struct game
     int quake;                /* an id Tech 3 game: its servers answer the way Quake III's do */
     const char *app;          /* the PS5 title that plays it, for the games joined through a start-up file */
     const char **dir, *needs; /* where that title is installed, and what to say when it isn't */
+    const char *xash;         /* a Half-Life engine game: its folder name, as Xash3D's server list files it */
+    const char *sub;          /* a PS4 ioQuake3 flavour: its folder under dir, where autoexec.cfg is read from */
+    const char *mod;          /* only servers running this mod belong in the list */
+    time_t since;             /* when its title was first seen running */
     int busy, count;
     time_t asked;
     char trouble[80];
@@ -89,6 +98,23 @@ static struct game
     {.id = "wop", .code = "WorldofPadman", .title = "World of Padman",
      .masters = {"master.worldofpadman.com"}, .port = 27955, .protocol = 72,
      .quake = 1, .app = "PPSA99517", .dir = &sv_wop_dir, .needs = "Install World of Padman for PS5 first"},
+    /* The PS4 ioQuake3 packages (Mayo1970/ioQuake3-PS4): one title per flavour, all under /data/ioq3.
+     * Masters, ports and protocols are the ones each flavour is compiled with in its qcommon.h. They
+     * take no start-up file, so the join is an autoexec.cfg in the flavour's own folder. */
+    {.id = "oa", .code = "", .title = "Open Arena", .masters = {"dpmaster.deathmask.net"}, .port = 27950, .protocol = 71,
+     .quake = 1, .app = "QUAK03002", .dir = &sv_ioq3_dir, .sub = "baseoa", .needs = "Install the Open Arena package of ioQuake3-PS4 first, with its files in /data/ioq3/baseoa"},
+    {.id = "ta", .code = "", .title = "Team Arena", .masters = {"master.quake3arena.com", "master.ioquake3.org"}, .port = 27950, .protocol = 68,
+     .quake = 1, .app = "QUAK03001", .dir = &sv_ioq3_dir, .sub = "missionpack", .mod = "missionpack", .needs = "Install the Team Arena package of ioQuake3-PS4 first, with its files in /data/ioq3/missionpack"},
+    {.id = "q3c", .code = "", .title = "Quake III Classic", .masters = {"master.quake3arena.com"}, .port = 27950, .protocol = 43,
+     .quake = 1, .app = "QUAK03003", .dir = &sv_ioq3_dir, .sub = "baseq3", .needs = "Install the Classic package of ioQuake3-PS4 first, with its files in /data/ioq3/baseq3"},
+    {.id = "ef", .code = "", .title = "Elite Force", .masters = {"master.stef1.ravensoft.com"}, .port = 27953, .protocol = 24,
+     .quake = 1, .app = "QUAK03004", .dir = &sv_ioq3_dir, .sub = "baseEF", .needs = "Install the Elite Force package of ioQuake3-PS4 first, with its files in /data/ioq3/baseEF"},
+    /* XashPS5 (GordonProsperoMan/xash3d-ps5), a port of Xash3D FWGS. The list address, the "info 49"
+     * question and the start-up file are read from the engine commit that port is built from. */
+    {.id = "hl", .code = "", .title = "Half-Life", .quake = 1, .app = "PPSA19111", .dir = &sv_xash_dir,
+     .needs = "Install XashPS5 first, with your own Half-Life files", .xash = "valve"},
+    {.id = "cs", .code = "", .title = "Counter-Strike", .quake = 1, .app = "PPSA19111", .dir = &sv_xash_dir,
+     .needs = "Install XashPS5 first, with your own Counter-Strike files", .xash = "cstrike"},
 };
 
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
@@ -197,7 +223,10 @@ static int number(const char *text, const char *key)
 
 static const char *quake_mode(const struct game *g, int n)
 {
-    static const char *modes[] = {"Free for all", "Tournament", "Single player", "Team deathmatch", "Capture the flag"};
+    /* Quake III's five, then Team Arena's three, then the ones Open Arena adds after those */
+    static const char *modes[] = {"Free for all", "Tournament", "Single player", "Team deathmatch", "Capture the flag",
+                                  "One flag CTF", "Overload", "Harvester", "Elimination", "CTF elimination",
+                                  "Last man standing", "Double domination", "Domination"};
     /* gametype_t in World of Padman's bg_public.h */
     static const char *padman[] = {"Free for all", "Tournament", "Single player", "Spray your colour", "Last pad standing",
                                    "Catch the KillerDuck", "Team free for all", "Freeze tag", "Capture the lolly",
@@ -206,7 +235,7 @@ static const char *quake_mode(const struct game *g, int n)
     if (!strcmp(g->id, "wop"))
         return n >= 0 && n < 12 ? padman[n] : "Other";
 
-    return n >= 0 && n < 5 ? modes[n] : "Other";
+    return n >= 0 && n < (!strcmp(g->id, "oa") ? 13 : !strcmp(g->id, "ta") ? 8 : 5) ? modes[n] : "Other";
 }
 
 static int take_list(struct server *list, int count, const uint8_t *b, int n)
@@ -609,6 +638,256 @@ static int from_gameserve(struct game *g, struct server *list, int cap)
     return count;
 }
 
+/* One text from a GoldSrc reply: up to the next 0. Returns where the following field starts, or n + 1 when it ran out. */
+static int gs_text(const uint8_t *b, int n, int at, char *out, size_t size)
+{
+    int end = at;
+
+    while (end < n && b[end])
+        end++;
+
+    if (out)
+        lp_clean_text(out, size, (const char *)b + at, (size_t)(end - at));
+
+    return end < n ? end + 1 : n + 1;
+}
+
+/* Reads one Half-Life engine server's answer into v. Returns 1 when it is a server for this game. */
+static int xash_answer(const struct game *g, struct server *v, const uint8_t *b, int n)
+{
+    char dir[32] = "", text[16];
+
+    if (!v->gs)
+    {
+        const char *t = (const char *)b + 9; /* after "info\n" */
+
+        if (n < 10 || memcmp(b + 4, "info\n", 5))
+            return 0;
+
+        info(t, "p", text, sizeof text);
+
+        if (atoi(text) != 49 || info(t, "gs", text, sizeof text))
+            return 0; /* another version of the engine, or one pretending to be the other kind */
+
+        info(t, "gamedir", dir, sizeof dir);
+        info(t, "host", v->name, sizeof v->name);
+        info(t, "map", v->map, sizeof v->map);
+        v->players = number(t, "numcl");
+        v->max = number(t, "maxcl");
+        v->locked = number(t, "password") > 0;
+        snprintf(v->mode, sizeof v->mode, "%s", number(t, "coop") ? "Co-op" : number(t, "team") ? "Teams" : "Deathmatch");
+    }
+    else
+    {
+        int at = 5, old = n > 5 && b[4] == 'm', players, max, bots = 0, locked;
+
+        if (n < 12 || (b[4] != 'I' && !old))
+            return 0;
+
+        at = old ? gs_text(b, n, at, NULL, 0) : at + 1; /* its own address, or the protocol number */
+        at = gs_text(b, n, at, v->name, sizeof v->name);
+        at = gs_text(b, n, at, v->map, sizeof v->map);
+        at = gs_text(b, n, at, dir, sizeof dir);
+        at = gs_text(b, n, at, NULL, 0); /* the game's long name */
+
+        if (!old)
+            at += 2; /* Steam's number for the game */
+
+        if (at + (old ? 6 : 6) > n)
+            return 0;
+
+        players = b[at];
+        max = b[at + 1];
+
+        if (old)
+            locked = b[at + 5]; /* after protocol, kind of server and system */
+        else
+        {
+            bots = b[at + 2];
+            locked = b[at + 5];
+        }
+
+        if (max > 64 || players > max || bots > max)
+            return 0;
+
+        v->players = players > bots ? players - bots : 0;
+        v->bots = bots;
+        v->max = max;
+        v->locked = locked == 1;
+        snprintf(v->mode, sizeof v->mode, "Original engine");
+    }
+
+    if (strcasecmp(dir, g->xash) || !v->map[0])
+        return 0;
+
+    if (!v->name[0])
+        snprintf(v->name, sizeof v->name, "Unnamed server");
+
+    return 1;
+}
+
+/* Half-Life and Counter-Strike through XashPS5. The engine no longer asks a master over UDP:
+ * it fetches a plain list, one "ip address" or "gs address" per line ('#' starts a comment),
+ * and then asks each server itself. This does the same. Returns how many answered. */
+static int xash_look(const struct game *g, int s, struct server *list, int *listed, const char **why)
+{
+    enum { PAGE = 96 << 10 };
+    char url[160], *page = malloc(PAGE);
+    int count = 0, good = 0;
+
+    *listed = 0;
+
+    if (!page)
+    {
+        *why = "No network connection";
+        return 0;
+    }
+
+    snprintf(url, sizeof url, "%s/v1/servers/%s", sv_xash_master, g->xash);
+
+    int status = lp_fetch(url, NULL, page, PAGE);
+
+    if (status != 200)
+    {
+        lp_log("[servers] %s: the list gave status %d", g->title, status);
+        *why = status < 0 ? "Can't find the public server list" : "The public server list isn't answering";
+        free(page);
+        return 0;
+    }
+
+    for (char *line = page, *next; line && *line && count < MOST; line = next)
+    {
+        char kind[4] = "", addr[48] = "";
+        unsigned a, b, c, d, port = 27015;
+        struct in_addr ip;
+
+        next = strchr(line, '\n');
+
+        if (next)
+            *next++ = 0;
+
+        if (sscanf(line, " %3s %47s", kind, addr) != 2 || (strcmp(kind, "ip") && strcmp(kind, "gs")))
+            continue;
+
+        if (sscanf(addr, "%3u.%3u.%3u.%3u:%5u", &a, &b, &c, &d, &port) < 4 || a > 255 || b > 255 || c > 255 || d > 255 || !port || port > 65535)
+            continue; /* IPv6 and anything odd */
+
+        ip.s_addr = htonl(a << 24 | b << 16 | c << 8 | d);
+
+        if (!public_address(ip.s_addr))
+            continue;
+
+        int seen = 0;
+
+        for (int i = 0; i < count && !seen; i++)
+            seen = list[i].ip == ip.s_addr && list[i].port == port;
+
+        if (seen)
+            continue;
+
+        memset(&list[count], 0, sizeof *list);
+        list[count].ip = ip.s_addr;
+        list[count].port = (uint16_t)port;
+        list[count++].gs = kind[0] == 'g';
+    }
+
+    free(page);
+    *listed = count;
+
+    if (!count)
+    {
+        *why = "The public list has no servers for this game right now";
+        return 0;
+    }
+
+    static const char ask_xash[] = "\xff\xff\xff\xffinfo 49", ask_gs[] = "\xff\xff\xff\xffTSource Engine Query"; /* the second goes with its 0 */
+    struct timeval tv = {0, 20000};
+    int sent = 0, size = 256 << 10;
+    uint32_t last = ticks();
+    uint8_t b[1500];
+
+    setsockopt(s, SOL_SOCKET, SO_RCVBUF, &size, sizeof size);
+    setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
+
+    while (sent < count || ticks() - last < WAIT_MS)
+    {
+        if (sent < count)
+        {
+            struct sockaddr_in to = address(list[sent].ip, list[sent].port);
+
+            list[sent].sent = last = ticks();
+
+            if (list[sent].gs)
+                (void)!sendto(s, ask_gs, sizeof ask_gs, 0, (struct sockaddr *)&to, sizeof to);
+            else
+                (void)!sendto(s, ask_xash, sizeof ask_xash - 1, 0, (struct sockaddr *)&to, sizeof to);
+
+            sent++;
+        }
+
+        for (;;)
+        {
+            struct sockaddr_in from;
+            socklen_t len = sizeof from;
+            ssize_t got = recvfrom(s, b, sizeof b - 1, sent < count ? MSG_DONTWAIT : 0, (struct sockaddr *)&from, &len);
+
+            if (got < 0)
+                break;
+
+            b[got] = 0;
+
+            if (got < 6 || memcmp(b, "\xff\xff\xff\xff", 4))
+                continue;
+
+            for (int i = 0; i < sent; i++)
+            {
+                struct server *v = &list[i];
+
+                if (v->ip != from.sin_addr.s_addr || v->port != ntohs(from.sin_port) || v->answered)
+                    continue;
+
+                if (v->gs && b[4] == 'A' && got >= 9 && v->answered == 0 && !v->bots)
+                {
+                    /* newer servers want their number sent back before they answer; once only */
+                    uint8_t again[sizeof ask_gs + 4];
+
+                    memcpy(again, ask_gs, sizeof ask_gs);
+                    memcpy(again + sizeof ask_gs, b + 5, 4);
+                    v->bots = 1; /* marks that it was asked twice; the real count is set by the answer */
+                    v->sent = ticks();
+                    (void)!sendto(s, again, sizeof again, 0, (struct sockaddr *)&from, sizeof from);
+                    break;
+                }
+
+                struct server read = *v;
+
+                read.bots = 0;
+
+                if (xash_answer(g, &read, b, (int)got))
+                {
+                    read.answered = 1;
+                    read.ping = (int)(ticks() - v->sent);
+                    *v = read;
+                }
+
+                break;
+            }
+        }
+
+        if (sent < count)
+            usleep(4000);
+    }
+
+    for (int i = 0; i < count; i++)
+        if (list[i].answered)
+            list[good++] = list[i];
+
+    if (!good)
+        *why = "No servers answered";
+
+    return good;
+}
+
 static void *look(void *arg)
 {
     struct game *g = arg;
@@ -617,12 +896,18 @@ static void *look(void *arg)
     const char *why = NULL;
     uint8_t b[4096];
     struct sockaddr_in masters[3];
-    int nm = 0, cod = !g->quake;
+    int nm = 0, cod = !g->quake, xash = g->xash != NULL;
 
     if (!list || s < 0)
         why = "No network connection";
 
-    for (int i = 0; i < 3 && !why; i++)
+    if (!why && xash)
+    {
+        good = xash_look(g, s, list, &count, &why);
+        qsort(list, (size_t)good, sizeof *list, by_players);
+    }
+
+    for (int i = 0; i < 3 && !why && !xash; i++)
     {
         const char *host = sv_master_override && i == 0 ? sv_master_override : sv_master_override ? NULL : g->masters[i];
         struct in_addr ip;
@@ -633,10 +918,10 @@ static void *look(void *arg)
         masters[nm++] = address(ip.s_addr, g->port);
     }
 
-    if (!why && !nm)
+    if (!why && !nm && !xash)
         why = "Can't find the public server list";
 
-    if (!why)
+    if (!why && !xash)
     {
         struct timeval tv = {0, 20000};
         char ask[96], challenge[12];
@@ -717,6 +1002,16 @@ static void *look(void *arg)
 
                 if (strcmp(echo, challenge) || (cod && strcmp(game, g->code)))
                     continue;
+
+                if (g->mod) /* a list shared with the plain game: keep only this mod's servers */
+                {
+                    char mod[24];
+
+                    info(t, "game", mod, sizeof mod);
+
+                    if (strcasecmp(mod, g->mod))
+                        continue;
+                }
 
                 for (int i = 0; i < sent; i++)
                 {
@@ -1193,42 +1488,63 @@ void sv_forget(void)
     pthread_mutex_unlock(&lock);
 }
 
+/* 1 when the start-up file is one we wrote (or isn't there), so a player's own is never replaced */
 static int ours(const char *path)
 {
-    char line[96] = "", rest[4];
+    char line[96] = "", rest[4], dir[16];
     unsigned a, b, c, d, port;
     FILE *f = fopen(path, "r");
 
     if (!f)
         return errno == ENOENT;
 
-    int ok = fgets(line, sizeof line, f) &&
-             sscanf(line, "+connect %3u.%3u.%3u.%3u:%5u%3s", &a, &b, &c, &d, &port, rest) == 5 && fgetc(f) == EOF;
+    int ok = fgets(line, sizeof line, f) && fgetc(f) == EOF &&
+             (sscanf(line, "+connect %3u.%3u.%3u.%3u:%5u%3s", &a, &b, &c, &d, &port, rest) == 5 ||
+              sscanf(line, "connect %3u.%3u.%3u.%3u:%5u%3s", &a, &b, &c, &d, &port, rest) == 5 ||
+              sscanf(line, "-game %15s +connect %3u.%3u.%3u.%3u:%5u%3s", dir, &a, &b, &c, &d, &port, rest) == 6 ||
+              (sscanf(line, "-game %15s +connect %3u.%3u.%3u.%3u:%5u %3s", dir, &a, &b, &c, &d, &port, rest) == 7 && !strcmp(rest, "gs")));
 
     fclose(f);
 
     return ok;
 }
 
-static const char *join_quake(const struct game *g, const char *addr)
+static void start_file(const struct game *g, char *path, size_t size)
+{
+    if (g->sub)
+        snprintf(path, size, "%s/%s/autoexec.cfg", *g->dir, g->sub);
+    else
+        snprintf(path, size, "%s/%s", *g->dir, g->xash ? "xash_args.txt" : "cmdline.txt");
+}
+
+static const char *join_quake(const struct game *g, const char *addr, int gs)
 {
     char path[200];
     struct stat st;
 
-    if (stat(*g->dir, &st))
+    start_file(g, path, sizeof path);
+
+    char *slash = strrchr(path, '/');
+
+    *slash = 0; /* the folder the file goes in has to be there: that is the game being installed */
+
+    if (stat(path, &st))
         return g->needs;
 
-    snprintf(path, sizeof path, "%s/cmdline.txt", *g->dir);
+    *slash = '/';
 
     if (!ours(path))
-        return "The game already has its own cmdline.txt. Move that file first";
+        return g->xash ? "XashPS5 already has its own xash_args.txt. Move that file first"
+             : g->sub ? "The game already has its own autoexec.cfg. Move that file first"
+             : "The game already has its own cmdline.txt. Move that file first";
 
     FILE *f = fopen(path, "w");
 
     if (!f)
         return "Couldn't write to the game's folder";
 
-    int ok = fprintf(f, "+connect %s\n", addr) > 0;
+    int ok = (g->xash ? fprintf(f, "-game %s +connect %s%s\n", g->xash, addr, gs ? " gs" : "")
+              : g->sub ? fprintf(f, "connect %s\n", addr) : fprintf(f, "+connect %s\n", addr)) > 0;
 
     ok &= !fclose(f);
 
@@ -1242,11 +1558,32 @@ void sv_running(const char *title_id)
 
     for (size_t i = 0; i < sizeof games / sizeof *games; i++)
     {
-        if (!games[i].app || strcmp(title_id, games[i].app))
+        struct game *g = &games[i];
+        int running = g->app && !strcmp(title_id, g->app);
+
+        if (!g->app)
+            continue;
+
+        if (g->sub)
+        {
+            /* An autoexec.cfg is read well after the game starts, once its files are loaded, so it
+             * is left for a while, and taken away when that time is up or the game has closed. */
+            time_t now = time(NULL);
+
+            if (running && !g->since)
+                g->since = now;
+
+            if (!g->since || (running && now - g->since < sv_late_secs))
+                continue;
+
+            if (!running)
+                g->since = 0;
+        }
+        else if (!running)
             continue;
 
         /* it has read the command by now, so the next start is a normal one */
-        snprintf(path, sizeof path, "%s/cmdline.txt", *games[i].dir);
+        start_file(g, path, sizeof path);
 
         if (!stat(path, &st) && ours(path))
             unlink(path);
@@ -1257,7 +1594,7 @@ const char *sv_join(const char *id, const char *addr, const char *pass)
 {
     struct game *g = find(id);
     char mine[32], name[sizeof picked.name] = "";
-    int listed = 0, locked = 0;
+    int listed = 0, locked = 0, gs = 0;
 
     if (!g)
         return "Unknown game";
@@ -1276,6 +1613,7 @@ const char *sv_join(const char *id, const char *addr, const char *pass)
         snprintf(mine, sizeof mine, "%s:%u", ip, g->list[i].port);
         listed = !strcmp(mine, addr);
         locked = g->list[i].locked;
+        gs = g->list[i].gs;
 
         if (listed)
             snprintf(name, sizeof name, "%s", g->list[i].name);
@@ -1295,7 +1633,7 @@ const char *sv_join(const char *id, const char *addr, const char *pass)
 
     sv_forget();
 
-    const char *wrong = g->quake ? join_quake(g, mine) : join_cod(mine, pass);
+    const char *wrong = g->quake ? join_quake(g, mine, gs) : join_cod(mine, pass);
 
     if (wrong && !g->quake && !strcmp(wrong, NOT_RUNNING))
         wrong = keep_pick(g, mine, pass, name);

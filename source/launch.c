@@ -230,6 +230,16 @@ const char *lp_launch(const char *game)
         strcpy(id, "PPSA99319");
     else if (!strcmp(game, "wop"))
         strcpy(id, "PPSA99517");
+    else if (!strcmp(game, "hl") || !strcmp(game, "cs"))
+        strcpy(id, "PPSA19111");
+    else if (!strcmp(game, "oa"))
+        strcpy(id, "QUAK03002");
+    else if (!strcmp(game, "ta"))
+        strcpy(id, "QUAK03001");
+    else if (!strcmp(game, "q3c"))
+        strcpy(id, "QUAK03003");
+    else if (!strcmp(game, "ef"))
+        strcpy(id, "QUAK03004");
     else if (!strcmp(game, "nx"))
         strcpy(id, "PPSA99360");
     else if (!strcmp(game, "gta6"))

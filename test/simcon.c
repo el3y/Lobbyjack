@@ -98,6 +98,8 @@ static void *keys(void *x)
         else if (!strncmp(line, "count", 5)) { printf("COUNT %d\n", frames); frames = 0; }
         else if (!strncmp(line, "quake", 5)) sv_running("PPSA99319");
         else if (!strncmp(line, "padman", 6)) sv_running("PPSA99517");
+        else if (!strncmp(line, "xash", 4)) sv_running("PPSA19111");
+        else if (!strncmp(line, "title ", 6)) { line[strcspn(line, "\r\n")] = 0; sv_running(line + 6); }
         else if (!strncmp(line, "junk", 4)) { for (int k = 0; k < 20; k++) for (int i = 0; i < 12; i++) { uint8_t j[300]; lp_random(j, sizeof j); lp_send((uint8_t)i, j, (size_t)(k * 15)); } printf("JUNKED\n"); }
         fflush(stdout);
     }
@@ -121,7 +123,7 @@ int main(int c, char **v)
     lp_home_ip = inet_addr("192.168.1.50");
     if (getenv("UP_LATEST")) snprintf(up_latest, sizeof up_latest, "%s", getenv("UP_LATEST"));
     fr_start(htonl(INADDR_LOOPBACK));
-    if (getenv("SV_TEST")) { sv_allow_private = 1; sv_master_override = "127.0.0.1"; sv_codx_port = 18080; sv_settle_ms = 300; sv_quake_dir = getenv("SV_TEST"); static char wop[300]; snprintf(wop, sizeof wop, "%s/wop", getenv("SV_TEST")); sv_wop_dir = wop; }
+    if (getenv("SV_TEST")) { sv_allow_private = 1; sv_master_override = "127.0.0.1"; sv_codx_port = 18080; sv_settle_ms = 300; sv_quake_dir = getenv("SV_TEST"); static char wop[300]; snprintf(wop, sizeof wop, "%s/wop", getenv("SV_TEST")); sv_wop_dir = wop; static char xa[300]; snprintf(xa, sizeof xa, "%s/xash", getenv("SV_TEST")); sv_xash_dir = xa; static char iq[300]; snprintf(iq, sizeof iq, "%s/ioq3", getenv("SV_TEST")); sv_ioq3_dir = iq; sv_late_secs = 1; }
     pthread_t w, k; pthread_create(&w, 0, lp_web_thread, (void *)(uintptr_t)&quit); pthread_create(&k, 0, keys, 0);
     while (!quit) {
         int s = lp_ready() ? lp_connect(&quit) : -1; time_t last = 0;

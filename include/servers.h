@@ -15,6 +15,10 @@ void sv_running(const char *title_id);
 
 extern const char *sv_quake_dir; /* changed by the tests */
 extern const char *sv_wop_dir;
+extern const char *sv_xash_dir;
+extern const char *sv_xash_master;
+extern const char *sv_ioq3_dir;
+extern int sv_late_secs;
 extern const char *sv_saved_path;
 const char *sv_favourite(const char *game, const char *addr, int on);
 size_t sv_summary(char *out, size_t size);
