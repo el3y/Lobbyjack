@@ -14,6 +14,10 @@ size_t sv_json(char *out, size_t size, const char *game);
 void sv_running(const char *title_id);
 
 extern const char *sv_quake_dir; /* changed by the tests */
+extern const char *sv_wop_dir;
+extern const char *sv_saved_path;
+const char *sv_favourite(const char *game, const char *addr, int on);
+size_t sv_summary(char *out, size_t size);
 extern int sv_codx_port;
 extern int sv_settle_ms;
 extern int sv_allow_private;

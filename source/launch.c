@@ -228,6 +228,8 @@ const char *lp_launch(const char *game)
     }
     else if (!strcmp(game, "q3"))
         strcpy(id, "PPSA99319");
+    else if (!strcmp(game, "wop"))
+        strcpy(id, "PPSA99517");
     else if (!strcmp(game, "nx"))
         strcpy(id, "PPSA99360");
     else if (!strcmp(game, "gta6"))

@@ -3,7 +3,7 @@
 SPDX-License-Identifier: GPL-3.0-or-later"""
 import http.server, json, os, shutil, socket, struct, subprocess, sys, tempfile, threading, time, urllib.request
 from urllib.parse import urlencode
-here = os.path.dirname(os.path.abspath(__file__)); tmp = tempfile.mkdtemp(); q = tmp + '/q'; os.mkdir(q); ok = bad = 0
+here = os.path.dirname(os.path.abspath(__file__)); tmp = tempfile.mkdtemp(); q = tmp + '/q'; os.mkdir(q); os.mkdir(q + '/wop'); ok = bad = 0
 def check(n, c, i=''):
     global ok, bad; ok += bool(c); bad += not c; print(('PASS ' if c else 'FAIL ') + n + (f'   [{i}]' if i != '' else ''), flush=True)
 OOB = b'\xff' * 4; asked = []
@@ -19,6 +19,7 @@ def game(port, code, name, clients, bots, extra='', lie=False):
     threading.Thread(target=run, daemon=True).start(); return struct.pack('>4BH', 127, 0, 0, 1, port)
 iw = [game(41001, 'IW6', '^1Best ^7TDM "<b>|', 9, 3), game(41002, 'IW6', 'Locked', 2, 0, '\\isPrivate\\1'), game(41003, 'IW6', 'Empty', 4, 4), game(41004, 'S1', 'Wrong game', 5, 0), game(41005, 'IW6', 'Liar', 8, 0, lie=True)]
 q3 = [game(41010, '', '^5CTF night', 7, 0, '\\g_needpass\\0\\g_humanplayers\\6'), game(41011, '', 'Second', 1, 0)]
+wp = [game(41020, '', 'Pad Kitchen', 5, 0, '\\g_humanplayers\\3'), game(41021, '', 'Locked pad', 2, 0, '\\g_needpass\\1')]
 def master(port):
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.bind(('127.0.0.1', port))
     while 1:
@@ -26,7 +27,8 @@ def master(port):
         if b'IW6 1 full empty' in d: s.sendto(OOB + b'getserversResponse\n' + b''.join(b'\\' + x for x in iw + [iw[0]]) + b'\\EOT', a)
         elif b' 68 ' in d:
             for x in q3: s.sendto(OOB + b'getserversResponse\\' + x + b'\\EOT\0\0\0', a)
-for p in (20810, 27950): threading.Thread(target=master, args=(p,), daemon=True).start()
+        elif b'getservers WorldofPadman 72 full empty' in d: s.sendto(OOB + b'getserversResponse' + b''.join(b'\\' + x for x in wp) + b'\\EOT\0\0\0', a)
+for p in (20810, 27950, 27955): threading.Thread(target=master, args=(p,), daemon=True).start()
 ran = []; log = 'IW6 (Ghosts) detected\nloading'
 class Other(http.server.BaseHTTPRequestHandler):  # something else on 8080
     def do_GET(s): s.send_response(404); s.end_headers()
@@ -87,6 +89,27 @@ s = look('q3'); check('Quake list works in several parts', [v['name'] for v in s
 f = q + '/cmdline.txt'; check('Quake join is prepared', j(game='q3', addr='127.0.0.1:41010') == '' and open(f).read() == '+connect 127.0.0.1:41010\n')
 p.stdin.write(b'quake\n'); p.stdin.flush(); time.sleep(.4); check('and cleared once Quake runs', not os.path.exists(f))
 open(f, 'w').write('+set com_hunkmegs 512\n'); check("a player's own start-up file is left alone", 'own cmdline' in j(game='q3', addr='127.0.0.1:41010') and 'hunkmegs' in open(f).read())
+s = look('wop'); wn = [v['name'] for v in s['servers']]
+check('World of Padman has its own list, asked for by name and protocol', wn == ['Pad Kitchen', 'Locked pad'] and s['servers'][0]['players'] == 3, s['servers'])
+check('with its own game modes', s['servers'][0]['mode'] == 'Last pad standing', s['servers'][0]['mode'])
+w = q + '/wop/cmdline.txt'; check('a Padman join goes to its own folder, not Quake\'s', j(game='wop', addr='127.0.0.1:41020') == '' and open(w).read() == '+connect 127.0.0.1:41020\n' and 'hunkmegs' in open(f).read())
+check('a passworded Padman server is left to the game', 'inside the game' in j(game='wop', addr='127.0.0.1:41021'))
+p.stdin.write(b'quake\n'); p.stdin.flush(); time.sleep(.3); check('Quake starting does not clear Padman\'s file', os.path.exists(w))
+p.stdin.write(b'padman\n'); p.stdin.flush(); time.sleep(.3); check('Padman starting does', not os.path.exists(w))
+fav = lambda **k: api('favourite', **k).get('error', '')
+s = look('iw6'); check('servers joined before are marked', all(v['recent'] == 1 and v['fav'] == 0 for v in s['servers']) and all(v['recent'] == 0 for v in api('servers?game=q3')['servers'][1:]), [(v['name'], v['recent']) for v in s['servers']])
+check('a favourite goes above it', fav(game='iw6', addr='127.0.0.1:41003', on=1) == '' and [(v['name'], v['fav']) for v in api('servers?game=iw6')['servers']][0] == ('Empty', 1))
+check('only a listed server can be made a favourite', 'Refresh' in fav(game='iw6', addr='8.8.8.8:1', on=1) and 'Unknown' in fav(game='zz', addr='127.0.0.1:41003', on=1))
+check('favourites are kept per game', all(v['fav'] == 0 for v in api('servers?game=wop')['servers']))
+sv = open(tmp + '/c/servers.txt').read(); check('and saved to a file', 'f iw6 127.0.0.1:41003 Empty' in sv and 'r wop 127.0.0.1:41020 Pad Kitchen' in sv, sv)
+check('a favourite can be taken off again', fav(game='iw6', addr='127.0.0.1:41003', on=0) == '' and api('servers?game=iw6')['servers'][0]['fav'] == 0 and 'f iw6' not in open(tmp + '/c/servers.txt').read())
+for a in ('41001', '41002', '41003', '41001'): j(game='iw6', addr='127.0.0.1:' + a, **{'pass': 'x'})
+check('only the last three joined are kept, newest first', [l.split()[2][-5:] for l in open(tmp + '/c/servers.txt').read().splitlines() if l.startswith('r iw6')] == ['41001', '41003', '41002'], open(tmp + '/c/servers.txt').read())
+sm = api('summary'); check('the tabs can show how busy each game is', sm['iw6'] == {'players': 8, 'servers': 2, 'known': 1} and sm['wop']['players'] == 5 and 't7' not in sm, sm)
 check('app still running', p.poll() is None); p.kill()
+open(tmp + '/c/servers.txt', 'w').write('f iw6 127.0.0.1:41001 Best "x"\\ \nx bad line\nf zz 1.2.3.4:5 n\nf iw6 notanaddress n\n' + 'f q3 127.0.0.1:41011 ' + 'L' * 300 + '\n')
+p = subprocess.Popen([here + '/simcon', tmp + '/c', '19300', '0'], env={**os.environ, 'SV_TEST': q, 'RM_TEST': '18090'}, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT); time.sleep(.5)
+s = look('iw6'); check('favourites come back after a restart, and a hand-edited file is read safely', s['servers'][0]['name'] == 'Best TDM b' and s['servers'][0]['fav'] == 1 and look('q3')['servers'][0]['name'] == 'Second', s['servers'][0])
+check('app still running after that', p.poll() is None); p.kill()
 p = subprocess.Popen([here + '/simcon', tmp + '/d', '19300', '0'], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL); time.sleep(.5); s = look('iw6'); check('no internet gives a clear message', s['trouble'] != '' and not s['servers'], s['trouble']); p.kill()
 shutil.rmtree(tmp); print(f'\n{ok} passed, {bad} failed'); sys.exit(bad > 0)

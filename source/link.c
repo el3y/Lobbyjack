@@ -607,6 +607,35 @@ static void got_state(const uint8_t *b, int n)
             want.op = LP_JOIN;
     }
 
+    /* Say who came and went, so a friend arriving isn't missed while a game is on screen.
+     * Only inside a room you were already in: walking into a full room isn't news. */
+    if (was && !strcmp(old, name))
+    {
+        int told = 0;
+
+        for (int i = 0; i < count && told < 2; i++)
+        {
+            int before = 0;
+
+            for (int k = 0; k < now.count; k++)
+                before |= now.seats[k].id == seats[i].id;
+
+            if (!before && !(seats[i].flags & LP_F_YOU) && seats[i].nick[0] && ++told)
+                lp_toast("\001%s joined %s", seats[i].nick, name);
+        }
+
+        for (int k = 0; k < now.count && told < 2; k++)
+        {
+            int still = 0;
+
+            for (int i = 0; i < count; i++)
+                still |= now.seats[k].id == seats[i].id;
+
+            if (!still && !(now.seats[k].flags & LP_F_YOU) && now.seats[k].nick[0] && ++told)
+                lp_toast("\001%s left %s", now.seats[k].nick, name);
+        }
+    }
+
     now.in = 1;
     now.locked = !!(b[0] & LP_F_LOCK);
     now.public = !!(b[0] & LP_F_PUB);

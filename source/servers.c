@@ -36,8 +36,11 @@
 #define SHOWN  60
 #define WAIT_MS 2500
 #define AGAIN_SECS 8
+#define SUMMARY_SECS 300 /* how old a list may be before the tab numbers ask again */
 
 const char *sv_quake_dir = "/data/homebrew/PPSA99319";
+const char *sv_wop_dir = "/data/homebrew/PPSA99517";
+const char *sv_saved_path = "/data/LANParty/servers.txt"; /* favourites and the servers last joined */
 int sv_codx_port = 8080;
 int sv_allow_private;
 const char *sv_master_override;
@@ -66,6 +69,9 @@ static struct game
     const char *id, *code, *title;
     const char *masters[3];
     int port, protocol;
+    int quake;                /* an id Tech 3 game: its servers answer the way Quake III's do */
+    const char *app;          /* the PS5 title that plays it, for the games joined through a start-up file */
+    const char **dir, *needs; /* where that title is installed, and what to say when it isn't */
     int busy, count;
     time_t asked;
     char trouble[80];
@@ -76,7 +82,13 @@ static struct game
     {.id = "h1", .code = "H1", .title = "Modern Warfare Remastered", .masters = {"h1.auroramod.dev", "master.ezz.lol", "m.ezz.lol"}, .port = 20810, .protocol = 2},
     {.id = "t7", .code = "T7", .title = "Black Ops III", .masters = {"server.alterware.dev"}, .port = 20810, .protocol = 1},
     {.id = "q3", .code = "", .title = "Quake III Arena",
-     .masters = {"master.quake3arena.com", "master.ioquake3.org", "master.maverickservers.com"}, .port = 27950, .protocol = 68},
+     .masters = {"master.quake3arena.com", "master.ioquake3.org", "master.maverickservers.com"}, .port = 27950, .protocol = 68,
+     .quake = 1, .app = "PPSA99319", .dir = &sv_quake_dir, .needs = "Install PS5_Quake3e 1.4.0 or newer first"},
+    /* World of Padman's PS5 port (chrhaeusler/worldofpadman): the name, protocol and master are the
+     * ones in its q_shared.h and qcommon.h, and like Quake it reads cmdline.txt from its own folder. */
+    {.id = "wop", .code = "WorldofPadman", .title = "World of Padman",
+     .masters = {"master.worldofpadman.com"}, .port = 27955, .protocol = 72,
+     .quake = 1, .app = "PPSA99517", .dir = &sv_wop_dir, .needs = "Install World of Padman for PS5 first"},
 };
 
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
@@ -183,9 +195,16 @@ static int number(const char *text, const char *key)
     return n < 0 ? 0 : n > 999 ? 999 : n;
 }
 
-static const char *quake_mode(int n)
+static const char *quake_mode(const struct game *g, int n)
 {
     static const char *modes[] = {"Free for all", "Tournament", "Single player", "Team deathmatch", "Capture the flag"};
+    /* gametype_t in World of Padman's bg_public.h */
+    static const char *padman[] = {"Free for all", "Tournament", "Single player", "Spray your colour", "Last pad standing",
+                                   "Catch the KillerDuck", "Team free for all", "Freeze tag", "Capture the lolly",
+                                   "One lolly capture", "Team spray your colour", "Big balloon"};
+
+    if (!strcmp(g->id, "wop"))
+        return n >= 0 && n < 12 ? padman[n] : "Other";
 
     return n >= 0 && n < 5 ? modes[n] : "Other";
 }
@@ -598,7 +617,7 @@ static void *look(void *arg)
     const char *why = NULL;
     uint8_t b[4096];
     struct sockaddr_in masters[3];
-    int nm = 0;
+    int nm = 0, cod = !g->quake;
 
     if (!list || s < 0)
         why = "No network connection";
@@ -659,7 +678,7 @@ static void *look(void *arg)
         lp_random(r, sizeof r);
         snprintf(challenge, sizeof challenge, "%08x", (unsigned)lp_get32(r));
 
-        n = snprintf(ask, sizeof ask, "\xff\xff\xff\xff%s %s", g->code[0] ? "getInfo" : "getinfo", challenge);
+        n = snprintf(ask, sizeof ask, "\xff\xff\xff\xff%s %s", cod ? "getInfo" : "getinfo", challenge);
 
         int sent = 0;
         uint32_t last = ticks();
@@ -696,7 +715,7 @@ static void *look(void *arg)
                 info(t, "challenge", echo, sizeof echo);
                 info(t, "gamename", game, sizeof game);
 
-                if (strcmp(echo, challenge) || (g->code[0] && strcmp(game, g->code)))
+                if (strcmp(echo, challenge) || (cod && strcmp(game, g->code)))
                     continue;
 
                 for (int i = 0; i < sent; i++)
@@ -711,14 +730,14 @@ static void *look(void *arg)
                     info(t, "hostname", v->name, sizeof v->name);
                     info(t, "mapname", v->map, sizeof v->map);
 
-                    if (g->code[0])
+                    if (cod)
                         readable(v->map, sizeof v->map);
 
                     v->max = number(t, "sv_maxclients");
                     v->players = number(t, "clients");
                     v->bots = number(t, "bots");
 
-                    if (g->code[0])
+                    if (cod)
                     {
                         info(t, "gametype", v->mode, sizeof v->mode);
                         readable(v->mode, sizeof v->mode);
@@ -729,7 +748,7 @@ static void *look(void *arg)
                     {
                         char humans[8];
 
-                        snprintf(v->mode, sizeof v->mode, "%s", quake_mode(number(t, "gametype")));
+                        snprintf(v->mode, sizeof v->mode, "%s", quake_mode(g, number(t, "gametype")));
                         v->locked = number(t, "g_needpass") > 0;
 
                         if (info(t, "g_humanplayers", humans, sizeof humans))
@@ -759,7 +778,7 @@ static void *look(void *arg)
 
     /* The game's own master gave us nothing. Try the HTTPS aggregator, which may
      * answer where a UDP master was down, blocked or slow to resolve. */
-    if (!good && g->code[0])
+    if (!good && cod)
     {
         int c = from_gameserve(g, list, MOST);
 
@@ -1004,6 +1023,143 @@ static void *wait_for_game(void *arg)
     }
 }
 
+/* Favourites ('f') and the servers last joined ('r'), kept in a small text file:
+ * one "kind game address name" per line, newest first. Call these with the lock held. */
+#define SAVED 64
+#define RECENT 3   /* per game */
+#define FAVOURITES 16
+
+static struct saved
+{
+    char kind, game[8], addr[24], name[64];
+} saved[SAVED];
+
+static int nsaved, saved_read;
+
+static void saved_load(void)
+{
+    char line[160];
+    FILE *f;
+
+    if (saved_read)
+        return;
+
+    saved_read = 1;
+    f = fopen(sv_saved_path, "r");
+
+    while (f && nsaved < SAVED && fgets(line, sizeof line, f))
+    {
+        struct saved *v = &saved[nsaved];
+        char name[100] = "";
+        unsigned a, b, c, d, port;
+
+        if (sscanf(line, "%c %7s %23s %99[^\r\n]", &v->kind, v->game, v->addr, name) < 3 || (v->kind != 'f' && v->kind != 'r') ||
+            !find(v->game) || sscanf(v->addr, "%3u.%3u.%3u.%3u:%5u", &a, &b, &c, &d, &port) != 5)
+            continue;
+
+        lp_clean_text(v->name, sizeof v->name, name, strlen(name)); /* the file can be edited by hand */
+        nsaved++;
+    }
+
+    if (f)
+        fclose(f);
+}
+
+static void saved_write(void)
+{
+    FILE *f = fopen(sv_saved_path, "w");
+
+    for (int i = 0; f && i < nsaved; i++)
+        fprintf(f, "%c %s %s %s\n", saved[i].kind, saved[i].game, saved[i].addr, saved[i].name);
+
+    if (f)
+        fclose(f);
+}
+
+static int saved_find(char kind, const char *game, const char *addr)
+{
+    saved_load();
+
+    for (int i = 0; i < nsaved; i++)
+        if (saved[i].kind == kind && !strcmp(saved[i].game, game) && !strcmp(saved[i].addr, addr))
+            return i;
+
+    return -1;
+}
+
+static void saved_drop(int i)
+{
+    memmove(&saved[i], &saved[i + 1], (size_t)(nsaved - i - 1) * sizeof *saved);
+    nsaved--;
+}
+
+/* Puts one at the front. The oldest of its kind for that game makes room when there are too many. */
+static void saved_add(char kind, const char *game, const char *addr, const char *name)
+{
+    int at = saved_find(kind, game, addr), most = kind == 'r' ? RECENT : FAVOURITES, have = 0;
+
+    if (at >= 0)
+        saved_drop(at);
+
+    for (int i = 0; i < nsaved; i++)
+        if (saved[i].kind == kind && !strcmp(saved[i].game, game) && ++have >= most)
+            saved_drop(i--);
+
+    if (nsaved == SAVED) /* full of other games' servers: the very oldest goes */
+        nsaved--;
+
+    memmove(&saved[1], &saved[0], (size_t)nsaved * sizeof *saved);
+    memset(&saved[0], 0, sizeof *saved);
+    saved[0].kind = kind;
+    snprintf(saved[0].game, sizeof saved[0].game, "%s", game);
+    snprintf(saved[0].addr, sizeof saved[0].addr, "%s", addr);
+    snprintf(saved[0].name, sizeof saved[0].name, "%s", name);
+    nsaved++;
+    saved_write();
+}
+
+const char *sv_favourite(const char *id, const char *addr, int on)
+{
+    struct game *g = find(id);
+    const char *wrong = NULL;
+    char name[64] = "";
+    int listed = 0;
+
+    if (!g)
+        return "Unknown game";
+
+    pthread_mutex_lock(&lock);
+
+    int at = saved_find('f', id, addr);
+
+    for (int i = 0; i < g->count && !listed && on; i++)
+    {
+        struct in_addr a = {.s_addr = g->list[i].ip};
+        char ip[INET_ADDRSTRLEN] = "", mine[32];
+
+        inet_ntop(AF_INET, &a, ip, sizeof ip);
+        snprintf(mine, sizeof mine, "%s:%u", ip, g->list[i].port);
+        listed = !strcmp(mine, addr);
+
+        if (listed)
+            snprintf(name, sizeof name, "%s", g->list[i].name);
+    }
+
+    if (on && !listed) /* only addresses from our own list, as for joining */
+        wrong = "That server isn't in the list any more. Refresh it";
+    else if (on)
+        saved_add('f', id, addr, name);
+    else if (at >= 0)
+    {
+        saved_drop(at);
+        saved_write();
+    }
+
+    pthread_mutex_unlock(&lock);
+
+    return wrong;
+}
+
 static const char *keep_pick(const struct game *g, const char *addr, const char *pass, const char *name)
 {
     pthread_t t;
@@ -1054,29 +1210,29 @@ static int ours(const char *path)
     return ok;
 }
 
-static const char *join_quake(const char *addr)
+static const char *join_quake(const struct game *g, const char *addr)
 {
     char path[200];
     struct stat st;
 
-    if (stat(sv_quake_dir, &st))
-        return "Install PS5_Quake3e 1.4.0 or newer first";
+    if (stat(*g->dir, &st))
+        return g->needs;
 
-    snprintf(path, sizeof path, "%s/cmdline.txt", sv_quake_dir);
+    snprintf(path, sizeof path, "%s/cmdline.txt", *g->dir);
 
     if (!ours(path))
-        return "Quake already has its own cmdline.txt. Move that file first";
+        return "The game already has its own cmdline.txt. Move that file first";
 
     FILE *f = fopen(path, "w");
 
     if (!f)
-        return "Couldn't write to the Quake folder";
+        return "Couldn't write to the game's folder";
 
     int ok = fprintf(f, "+connect %s\n", addr) > 0;
 
     ok &= !fclose(f);
 
-    return ok ? NULL : "Couldn't write to the Quake folder";
+    return ok ? NULL : "Couldn't write to the game's folder";
 }
 
 void sv_running(const char *title_id)
@@ -1084,14 +1240,17 @@ void sv_running(const char *title_id)
     char path[200];
     struct stat st;
 
-    if (strcmp(title_id, "PPSA99319"))
-        return;
+    for (size_t i = 0; i < sizeof games / sizeof *games; i++)
+    {
+        if (!games[i].app || strcmp(title_id, games[i].app))
+            continue;
 
-    /* it has read the command by now, so the next start is a normal one */
-    snprintf(path, sizeof path, "%s/cmdline.txt", sv_quake_dir);
+        /* it has read the command by now, so the next start is a normal one */
+        snprintf(path, sizeof path, "%s/cmdline.txt", *games[i].dir);
 
-    if (!stat(path, &st) && ours(path))
-        unlink(path);
+        if (!stat(path, &st) && ours(path))
+            unlink(path);
+    }
 }
 
 const char *sv_join(const char *id, const char *addr, const char *pass)
@@ -1128,20 +1287,27 @@ const char *sv_join(const char *id, const char *addr, const char *pass)
     if (!listed)
         return "That server isn't in the list any more. Refresh it";
 
-    if (locked && !strcmp(id, "q3"))
-        return "Passworded Quake servers have to be joined inside the game";
+    if (locked && g->quake)
+        return "Passworded servers for this game have to be joined inside the game";
 
     if (locked && !pass[0])
         return "That server needs a password";
 
     sv_forget();
 
-    if (!strcmp(id, "q3"))
-        return join_quake(mine);
+    const char *wrong = g->quake ? join_quake(g, mine) : join_cod(mine, pass);
 
-    const char *wrong = join_cod(mine, pass);
+    if (wrong && !g->quake && !strcmp(wrong, NOT_RUNNING))
+        wrong = keep_pick(g, mine, pass, name);
 
-    return wrong && !strcmp(wrong, NOT_RUNNING) ? keep_pick(g, mine, pass, name) : wrong;
+    if (!wrong) /* remembered, so it is near the top of the list next time */
+    {
+        pthread_mutex_lock(&lock);
+        saved_add('r', g->id, mine, name);
+        pthread_mutex_unlock(&lock);
+    }
+
+    return wrong;
 }
 
 __attribute__((format(printf, 4, 5))) static void add(char *out, size_t size, size_t *n, const char *fmt, ...)
@@ -1169,25 +1335,74 @@ size_t sv_json(char *out, size_t size, const char *id)
 
     pthread_mutex_lock(&lock);
 
-    int shown = g->count < SHOWN ? g->count : SHOWN;
+    int shown = 0;
 
     add(out, size, &n, "{\"busy\":%d,\"total\":%d,\"trouble\":\"%s\",\"waiting\":\"%s\",\"servers\":[", g->busy,
         g->count, g->trouble, picked.on && !strcmp(picked.game, g->id) ? picked.name : "");
 
-    for (int i = 0; i < shown; i++)
-    {
-        const struct server *v = &g->list[i];
-        struct in_addr a = {.s_addr = v->ip};
-        char ip[INET_ADDRSTRLEN] = "";
+    /* Favourites lead, then the servers last joined, then the rest; each group busiest first. */
+    for (int group = 0; group < 3; group++)
+        for (int i = 0; i < g->count && shown < SHOWN; i++)
+        {
+            const struct server *v = &g->list[i];
+            struct in_addr a = {.s_addr = v->ip};
+            char ip[INET_ADDRSTRLEN] = "", addr[32];
 
-        inet_ntop(AF_INET, &a, ip, sizeof ip);
-        add(out, size, &n, "%s{\"addr\":\"%s:%u\",\"name\":\"%s\",\"map\":\"%s\",\"mode\":\"%s\",\"players\":%d,"
-                           "\"bots\":%d,\"max\":%d,\"ping\":%d,\"locked\":%d}",
-            i ? "," : "", ip, v->port, v->name, v->map, v->mode, v->players, v->bots, v->max, v->ping, v->locked);
-    }
+            inet_ntop(AF_INET, &a, ip, sizeof ip);
+            snprintf(addr, sizeof addr, "%s:%u", ip, v->port);
+
+            int fav = saved_find('f', g->id, addr) >= 0, recent = saved_find('r', g->id, addr) >= 0;
+
+            if ((fav ? 0 : recent ? 1 : 2) != group)
+                continue;
+
+            add(out, size, &n, "%s{\"addr\":\"%s\",\"name\":\"%s\",\"map\":\"%s\",\"mode\":\"%s\",\"players\":%d,"
+                               "\"bots\":%d,\"max\":%d,\"ping\":%d,\"locked\":%d,\"fav\":%d,\"recent\":%d}",
+                shown ? "," : "", addr, v->name, v->map, v->mode, v->players, v->bots, v->max, v->ping, v->locked, fav, recent);
+            shown++;
+        }
 
     add(out, size, &n, "]}");
     pthread_mutex_unlock(&lock);
+
+    return n < size ? n : 0;
+}
+
+/* How busy each game is, for the numbers beside the tabs: {"iw6":{"players":23,"servers":9},...}.
+ * A list not looked at for a while is looked at again, so the numbers stay true while the menu
+ * is open on those tabs and nothing is asked of the network while it isn't. */
+size_t sv_summary(char *out, size_t size)
+{
+    size_t n = 0;
+    time_t now = time(NULL);
+
+    add(out, size, &n, "{");
+
+    for (size_t i = 0; i < sizeof games / sizeof *games; i++)
+    {
+        struct game *g = &games[i];
+        int players = 0, busy = 0, stale;
+
+        if (!strcmp(g->id, "t7")) /* joined from its own in-game browser; no list is shown for it */
+            continue;
+
+        pthread_mutex_lock(&lock);
+
+        for (int k = 0; k < g->count; k++)
+        {
+            players += g->list[k].players;
+            busy += g->list[k].players > 0;
+        }
+
+        stale = !g->busy && (!g->asked || now - g->asked > SUMMARY_SECS);
+        add(out, size, &n, "%s\"%s\":{\"players\":%d,\"servers\":%d,\"known\":%d}", n > 1 ? "," : "", g->id, players, busy, g->asked != 0 && !g->busy);
+        pthread_mutex_unlock(&lock);
+
+        if (stale)
+            sv_refresh(g->id);
+    }
+
+    add(out, size, &n, "}");
 
     return n < size ? n : 0;
 }

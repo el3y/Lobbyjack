@@ -3,6 +3,27 @@
 All notable changes to Lobbyjack. Newest first. Versions are the `VERSION`
 file / `LP_RELEASE`, matching the git tags.
 
+## 0.9.56
+- New: World of Padman, a free cartoon shooter on the Quake III engine, has its
+  own tab under Games with live public servers and one-press Join. It needs the
+  PS5 port (PPSA99517) from chrhaeusler/worldofpadman. The master server, name
+  and protocol are the ones in that port's source; the join uses its
+  cmdline.txt, as Quake's does. Not yet tried on a console.
+- New: favourite servers. OPTIONS on a server keeps it at the top of its list,
+  with a heart; OPTIONS again takes it off. Kept in /data/LANParty/servers.txt.
+- New: the last three servers joined in each game are kept near the top.
+- New: Square now steps through three views: servers with players, all
+  servers, and only servers with room (not full, not locked).
+- New: the number of people playing each game shows beside its tab on CoD-x and
+  Games, refreshed every few minutes while those tabs are open.
+- New: a pop-up says who joined or left the room you are in.
+- Phone menu: World of Padman added next to Quake III.
+- Not added, and why: OpenArena, Team Arena and classic Quake III need a
+  different engine build than PS5_Quake3e. Half-Life/Counter-Strike (XashPS5),
+  Quake II, Quake and OpenRCT2 have PS5 ports, but their own notes say online
+  play is untested or left out. LittleBigPlanet 3 still waits for a built
+  plugin.
+
 ## 0.9.55
 A check-over of the whole program, with the fixes it turned up.
 - Games: the "More online" tab is gone. It was left empty in 0.9.54 once Fortnite

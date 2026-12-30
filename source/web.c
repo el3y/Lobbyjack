@@ -254,6 +254,12 @@ static void command(int c, const char *what, const char *body)
     }
     else if (!strcmp(what, "servers"))
         wrong = sv_refresh(game);
+    else if (!strcmp(what, "favourite"))
+    {
+        field(body, "addr", addr, sizeof addr);
+        field(body, "on", flag, sizeof flag);
+        wrong = sv_favourite(game, addr, !strcmp(flag, "1"));
+    }
     else if (!strcmp(what, "rooms"))
         wrong = rm_refresh(game);
     else if (!strcmp(what, "joinroom"))
@@ -480,6 +486,12 @@ static void serve(int c)
     else if (!strncmp(req, "GET /api/friends ", 17))
     {
         size_t k = fr_json(json, sizeof json);
+
+        reply(c, k ? "200 OK" : "500 Error", "application/json", json, k);
+    }
+    else if (!strncmp(req, "GET /api/summary ", 17))
+    {
+        size_t k = sv_summary(json, sizeof json);
 
         reply(c, k ? "200 OK" : "500 Error", "application/json", json, k);
     }

@@ -29,6 +29,8 @@ char net_state[32768], net_friends[512], net_address[20], net_list[32768], net_l
 char net_log[4096]; /* the payload's most recent log lines, for the Settings "View log" row */
 char net_latest[32]; /* the newest release the payload has seen, "" if it doesn't know */
 static volatile int want_log; /* set while the Settings tab is open, so work() fetches the log */
+static volatile int want_summary; /* set on the tabs that show how busy each game is */
+char net_summary[512]; /* {"iw6":{"players":23,"servers":9,"known":1},...}, or "" */
 int net_link = LINK_STARTING;
 volatile unsigned net_changes = 1;
 
@@ -496,7 +498,7 @@ static int same_minor(const char *a, const char *b)
 static void *work(void *unused)
 {
     static char page[40000];
-    uint64_t next_state = 0, next_list = 0, next_log = 0, sent = 0, first = 0;
+    uint64_t next_state = 0, next_list = 0, next_log = 0, next_summary = 0, sent = 0, first = 0;
     int sends = 0, checked = 0;
 
     (void)unused;
@@ -642,6 +644,22 @@ static void *work(void *unused)
             next_state = now + 1500;
         }
 
+        if (want_summary && now >= next_summary)
+        {
+            if (ask("summary", NULL, page, sizeof page) == 200 && strlen(page) < sizeof net_summary)
+            {
+                pthread_mutex_lock(&net_lock);
+
+                if (strcmp(net_summary, page))
+                    net_changes++;
+
+                snprintf(net_summary, sizeof net_summary, "%s", page);
+                pthread_mutex_unlock(&net_lock);
+            }
+
+            next_summary = now + 10000;
+        }
+
         if (want_log && now >= next_log)
         {
             if (ask("logtail", NULL, page, sizeof page) == 200)
@@ -706,6 +724,11 @@ void net_start(void)
 void net_log_watch(int on)
 {
     want_log = on;
+}
+
+void net_summary_watch(int on)
+{
+    want_summary = on;
 }
 
 void net_watch(const char *id, int refresh)

@@ -24,14 +24,15 @@ enum { NONE, PLAY, FORGET, START, NXJOIN, HOST, HOSTIP, JOINCODE, ENDFRIENDS, KI
 struct row
 {
     char name[72], status[48], right[172], tag[24], detail[900], addr[48], arg[8];
-    int icon, face, dim, locked, id, warn, look, qr; /* qr: 1 + which in qrs */
+    int icon, face, dim, locked, id, warn, look, qr, fav; /* qr: 1 + which in qrs */
     char pic[17], ask[48];
     struct { char label[28]; int act; } btn[3];
     int nbtn;
 };
 
 static struct row rows[ROWS];
-static int nrows, tab, sub[TABS], sel, top, panel, button, show_empty, max_friends = 4;
+static int tab_busy[6]; /* players in each sub-tab's game, -1 when not known */
+static int nrows, tab, sub[TABS], sel, top, panel, button, filter, max_friends = 4; /* filter: 0 servers with players, 1 all, 2 only ones with room */
 static char chosen[120]; /* which row is picked, so it stays picked when a list moves */
 static char foot[160], said[220];
 static uint64_t said_until;
@@ -44,13 +45,13 @@ static uint64_t look_held; /* just changed here, so don't go back to what the pa
 static const char *const tabs[TABS] = {"CoD-x", "Games", "PSXNet", "XeMoNet", "Emulators", "Recomp", "LAN rooms", "Game list", "Friends", "Settings", "Thanks"};
 
 static const char *subs[3][6] = {{"Ghosts", "Advanced Warfare", "MW Remastered", "Black Ops III"},
-                                 {"Los Santos Online", "Quake III", "Fortnite", "Minecraft", "Setup"},
+                                 {"Los Santos Online", "Quake III", "Padman", "Fortnite", "Minecraft", "Setup"},
                                  {"RetroArch", "Switch", "Xbox 360", "PS3", "Dreamcast"}};
-static const int nsubs[3] = {4, 5, 5};
-enum { G_LSO = 0, G_FN = 2, G_MC = 3, G_SETUP = 4 }; /* GAMES sub-tabs that aren't server-browser games */
+static const int nsubs[3] = {4, 6, 5};
+enum { G_LSO = 0, G_FN = 3, G_MC = 4, G_SETUP = 5 }; /* GAMES sub-tabs that aren't server-browser games */
 
 static const char *codx_ids[4] = {"iw6", "s1", "h1", "t7"};            /* CoD-x server-browser games */
-static const char *game_ids[5] = {"", "q3", "", "", ""};               /* Games subs: LSO, Quake, Fortnite, Minecraft, Setup */
+static const char *game_ids[6] = {"", "q3", "wop", "", "", ""};        /* Games subs: LSO, Quake, Padman, Fortnite, Minecraft, Setup */
 static const char *emu_ids[5] = {"ra", "nx", "x360", "", ""};
 
 /* Only CoD-x, Games and Emulators have a sub-menu row. These keep that test tied to the tab
@@ -138,7 +139,7 @@ static struct row *info(const char *name, const char *status, int icon, const ch
 
 static const char *game_name(const char *id)
 {
-    return !strcmp(id, "iw6") ? "Ghosts" : !strcmp(id, "s1") ? "Advanced Warfare" : !strcmp(id, "h1") ? "MW Remastered" : !strcmp(id, "t7") ? "Black Ops III" : !strcmp(id, "q3") ? "Quake III"
+    return !strcmp(id, "iw6") ? "Ghosts" : !strcmp(id, "s1") ? "Advanced Warfare" : !strcmp(id, "h1") ? "MW Remastered" : !strcmp(id, "t7") ? "Black Ops III" : !strcmp(id, "q3") ? "Quake III" : !strcmp(id, "wop") ? "World of Padman"
          : !strcmp(id, "gta6") ? "GTA VI" : !strcmp(id, "ra") ? "RetroArch" : !strcmp(id, "dc") ? "PSFlyCast" : !strcmp(id, "ps3") ? "PS5SX3" : !strcmp(id, "x360") ? "PS5X360" : "Playtendoh";
 }
 
@@ -472,7 +473,10 @@ static void build_server(const char *g)
     {
         int players = js_int(s, "players"), bots = js_int(s, "bots"), ping = js_int(s, "ping");
 
-        if (!players && !bots && !show_empty)
+        int max = js_int(s, "max"), fav = js_int(s, "fav"), recent = js_int(s, "recent");
+
+        /* favourites always show; the rest go by the filter Square steps through */
+        if (!fav && (filter == 0 ? !players && !bots : filter == 2 ? !players || (max && players >= max) || js_int(s, "locked") : 0))
         {
             quiet++;
             continue;
@@ -490,10 +494,11 @@ static void build_server(const char *g)
         js_text(s, "mode", mode, sizeof mode);
         snprintf(r->arg, sizeof r->arg, "%s", g);
         r->face = 3;
-        r->icon = I_PEOPLE;
+        r->icon = fav ? I_HEART : I_PEOPLE;
+        r->fav = fav;
         r->locked = js_int(s, "locked");
         r->dim = !players;
-        snprintf(r->status, sizeof r->status, "%d of %d", players, js_int(s, "max"));
+        snprintf(r->status, sizeof r->status, "%d of %d", players, max);
         snprintf(r->right, sizeof r->right, "%s", map);
 
         const char *ver = game_version(g);
@@ -503,8 +508,8 @@ static void build_server(const char *g)
         else
             snprintf(r->tag, sizeof r->tag, "%d ms", ping);
         snprintf(b, sizeof b, bots ? "\n%d bots" : "", bots);
-        snprintf(r->detail, sizeof r->detail, "%s%s%s\n%d of %d players%s\n%d ms away%s", map, mode[0] ? "\n" : "", mode, players,
-                 js_int(s, "max"), b, ping, r->locked ? "\nNeeds a password" : "");
+        snprintf(r->detail, sizeof r->detail, "%s%s%s\n%d of %d players%s\n%d ms away%s%s", map, mode[0] ? "\n" : "", mode, players,
+                 max, b, ping, r->locked ? "\nNeeds a password" : "", fav ? "\n\nOne of your favourites. OPTIONS takes it off." : recent ? "\n\nYou joined this one before. OPTIONS keeps it as a favourite." : "\n\nOPTIONS keeps it at the top as a favourite.");
         act(r, PLAY, "Join");
 
         if (js_int(net_friends, "mode") && js_get(net_state, "room") && *js_get(net_state, "room") == '{')
@@ -513,13 +518,13 @@ static void build_server(const char *g)
         shown++;
     }
 
-    list_status(l, shown, show_empty ? "Servers" : "Servers with players");
+    list_status(l, shown, filter == 1 ? "Servers" : filter == 2 ? "Servers with room" : "Servers with players");
 
     if (quiet && !busy_list)
     {
         size_t n = strlen(foot);
 
-        snprintf(foot + n, sizeof foot - n, ". Empty and hidden: %d", quiet);
+        snprintf(foot + n, sizeof foot - n, filter == 2 ? ". Empty, full or locked, and hidden: %d" : ". Empty and hidden: %d", quiet);
     }
 
     if (!shown && !waiting[0] && !busy_list)
@@ -528,6 +533,7 @@ static void build_server(const char *g)
             : !strcmp(g, "s1") ? "These are live public servers with PC players.\n\nAdvanced Warfare needs version 1.24, and CoD-x.sprx in /data/nexHEN/plugins. Lobbyjack loads it for you, and it closes with the game."
             : !strcmp(g, "h1") ? "These are live public servers with PC players.\n\nModern Warfare Remastered needs version 1.15, and CoD-x.sprx in /data/nexHEN/plugins. Lobbyjack loads it for you, and it closes with the game."
             : !strcmp(g, "t7") ? "These are live public servers with PC players.\n\nBlack Ops III needs version 1.33, and CoD-x.sprx in /data/nexHEN/plugins. Lobbyjack loads it for you, and it closes with the game. For custom maps, turn on nexHEN's Extra Memory for PS4 Games."
+            : !strcmp(g, "wop") ? "These are live public servers with PC players.\n\nWorld of Padman is a free cartoon shooter. You need its PS5 port installed (title PPSA99517); the game files come with it."
             : "These are live public servers with PC players.\n\nYou need PS5_Quake3e installed, with your own game files.");
 
         if (quiet)
@@ -1215,6 +1221,7 @@ static void build_thanks(void)
         {"AlterWare", "The server list for Ghosts and Advanced Warfare"},
         {"Aurora and H1-Mod", "The server list for Modern Warfare Remastered"},
         {"gameserve.rs", "The backup server list, for when a game's own one is quiet"},
+        {"PadWorld Entertainment and chrhaeusler", "World of Padman, and its PS5 port"},
         {"TheSmokeSession", "GoldenEye, Perfect Dark and Frequency on PS5"},
         {"Gary Riches", "Quake III on PS5"},
         {"Ripalda", "RecompStore"},
@@ -1294,7 +1301,17 @@ static void build(void)
     nrows = busy_list = 0;
     foot[0] = 0;
     net_log_watch(tab == SETTINGS); /* keep the log fresh only while the Settings tab shows it */
+    net_summary_watch(tab == CODX || tab == GAMES);
     pthread_mutex_lock(&net_lock);
+
+    for (int i = 0; i < 6; i++) /* players in each game, for the numbers beside the sub-tabs; -1 when not known yet */
+    {
+        const char *id = tab == CODX && i < 4 ? codx_ids[i] : tab == GAMES ? game_ids[i] : "";
+        const char *busy = id[0] ? js_get(net_summary, id) : NULL;
+
+        tab_busy[i] = busy && *busy == '{' && js_int(busy, "known") ? js_int(busy, "players") : -1;
+    }
+
     js_text(net_state, "nick", nick, sizeof nick);
 
     if (net_state[0] && plat_ms() > look_held && modal.kind != M_THEME)
@@ -1706,11 +1723,20 @@ static void draw(void)
         for (int i = 0; i < nsubs[sub_row()]; i++)
         {
             int on = i == sub[tab], w = text_width(on ? F_BOLD : F_TEXT, subs[sub_row()][i]);
-
             text(x, y + 14, on ? F_BOLD : F_TEXT, on ? WHITE : 0xff86a6d4u, subs[sub_row()][i], 0);
 
             if (on)
                 box(x, y + 59, w, 4, 2, 0xff2f8cffu, 0xff2f8cffu);
+
+            /* how many people are playing it right now, once the payload has looked */
+            if (i < 6 && tab_busy[i] >= 0)
+            {
+                char count[12];
+
+                snprintf(count, sizeof count, "%d", tab_busy[i]);
+                text(x + w + 10, y + 14, F_SMALL, tab_busy[i] ? 0xff58d68du : 0xff5f7396u, count, 0);
+                w += 10 + text_width(F_SMALL, count);
+            }
 
             x += w + 48;
         }
@@ -1773,7 +1799,12 @@ static void draw(void)
             x = hint(x, "", I_TRIANGLE, "Refresh");
 
         if (server_sub())
-            hint(x, "", I_SQUARE, show_empty ? "Hide empty" : "Show empty");
+        {
+            x = hint(x, "", I_SQUARE, filter == 0 ? "Show all" : filter == 1 ? "Only with room" : "With players");
+
+            if (nrows && rows[sel].nbtn && rows[sel].btn[0].act == PLAY)
+                hint(x, "OPTIONS", -1, rows[sel].fav ? "Unfavourite" : "Favourite");
+        }
     }
 
     if (modal.kind)
@@ -1931,7 +1962,8 @@ static void doit(struct row *r, int n)
         look_held = plat_ms() + 2500;
         break;
     case OPEN: opened = opened == r->id ? -1 : r->id; break;
-    case EMPTY: show_empty = 1; break;
+    case EMPTY: filter = 1; break;
+
     default: break;
     }
 }
@@ -2038,7 +2070,7 @@ static void results(void)
         else if (kind == R_PLAY)
         {
             snprintf(b, sizeof b, "Start %s now?", game_name(held.arg));
-            ask(START, b, !strcmp(held.arg, "q3") ? "It goes straight to the server you picked." : "It goes to Multiplayer and joins by itself, which takes a minute or two. If it stops at the first menu, choose Multiplayer.", "Start", "Not yet", 0);
+            ask(START, b, !strcmp(held.arg, "q3") || !strcmp(held.arg, "wop") ? "It goes straight to the server you picked." : "It goes to Multiplayer and joins by itself, which takes a minute or two. If it stops at the first menu, choose Multiplayer.", "Start", "Not yet", 0);
         }
         else if (kind == R_ROOM)
         {
@@ -2252,8 +2284,16 @@ static void pressed(uint32_t b)
         net_watch(watched(), 1);
     else if (b & B_SQUARE && server_sub())
     {
-        show_empty = !show_empty;
+        filter = (filter + 1) % 3;
         remember();
+    }
+    else if (b & B_OPTIONS && server_sub() && nrows && rows[sel].nbtn && rows[sel].btn[0].act == PLAY)
+    {
+        /* its own button, so Join stays one press */
+        struct row *r = &rows[sel];
+
+        net_post(R_QUIET, "favourite", three("game", r->arg, "addr", r->addr, "on", r->fav ? "0" : "1"));
+        say(r->fav ? "Taken off your favourites" : "Added to your favourites");
     }
 }
 
