@@ -4,6 +4,7 @@ Pictures are kept when a folder is given. SPDX-License-Identifier: GPL-3.0-or-la
 import http.client, http.server, json, os, socket, subprocess, sys, tempfile, threading, time
 from urllib.parse import parse_qs
 here = os.path.dirname(os.path.abspath(__file__)); tmp = tempfile.mkdtemp(); out = sys.argv[1] if len(sys.argv) > 1 else tmp; os.makedirs(out, exist_ok=True); ok = bad = 0
+import atexit, shutil; atexit.register(shutil.rmtree, tmp, True)  # each run used to leave its folder (300 MB of screenshots for the app test) in /tmp
 def check(n, c, i=''):
     global ok, bad; ok += bool(c); bad += not c; print(('PASS ' if c else 'FAIL ') + n + (f'   [{i}]' if i != '' else ''), flush=True)
 def until(f, t=12):

@@ -4,6 +4,7 @@ leave behind). The program must still push a fresh payload quickly instead of si
 "Starting" behind connect() calls that never finish. SPDX-License-Identifier: GPL-3.0-or-later"""
 import os, socket, subprocess, sys, tempfile, threading, time
 here = os.path.dirname(os.path.abspath(__file__)); tmp = tempfile.mkdtemp(); ok = bad = 0
+import atexit, shutil; atexit.register(shutil.rmtree, tmp, True)  # each run used to leave its folder (300 MB of screenshots for the app test) in /tmp
 def check(n, c, i=''):
     global ok, bad; ok += bool(c); bad += not c; print(('PASS ' if c else 'FAIL ') + n + (f'   [{i}]' if i != '' else ''), flush=True)
 # the stuck copy: listening, queue of one, never accepts; filled so new calls hang

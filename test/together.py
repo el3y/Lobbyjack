@@ -3,6 +3,7 @@
 SPDX-License-Identifier: GPL-3.0-or-later"""
 import json, os, socket, struct, subprocess, sys, tempfile, threading, time
 here = os.path.dirname(os.path.abspath(__file__)); ok = bad = 0; t = tempfile.mkdtemp()
+import atexit, shutil; atexit.register(shutil.rmtree, t, True)  # each run used to leave its folder (300 MB of screenshots for the app test) in /tmp
 def check(n, c, i=''):
     global ok, bad; ok += bool(c); bad += not c; print(('PASS ' if c else 'FAIL ') + n + (f'   [{i}]' if i != '' else ''))
 def until(f, s=6):

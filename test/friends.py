@@ -4,6 +4,7 @@ SPDX-License-Identifier: GPL-3.0-or-later"""
 import http.client, http.server, json, os, re, shutil, socket, subprocess, sys, tempfile, threading, time
 from urllib.parse import urlencode
 here = os.path.dirname(os.path.abspath(__file__)); tmp = tempfile.mkdtemp(); ok = bad = 0
+import atexit, shutil; atexit.register(shutil.rmtree, tmp, True)  # each run used to leave its folder (300 MB of screenshots for the app test) in /tmp
 def check(n, c, i=''):
     global ok, bad; ok += bool(c); bad += not c; print(('PASS ' if c else 'FAIL ') + n + (f'   [{i}]' if i != '' else ''), flush=True)
 def until(f, t=15):

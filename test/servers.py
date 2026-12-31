@@ -4,6 +4,7 @@ SPDX-License-Identifier: GPL-3.0-or-later"""
 import http.server, json, os, shutil, socket, struct, subprocess, sys, tempfile, threading, time, urllib.request
 from urllib.parse import urlencode
 here = os.path.dirname(os.path.abspath(__file__)); tmp = tempfile.mkdtemp(); q = tmp + '/q'; os.mkdir(q); os.mkdir(q + '/wop'); os.mkdir(q + '/xash'); os.makedirs(q + '/ioq3/baseoa'); os.makedirs(q + '/ioq3/missionpack'); ok = bad = 0
+import atexit, shutil; atexit.register(shutil.rmtree, tmp, True)  # each run used to leave its folder (300 MB of screenshots for the app test) in /tmp
 def check(n, c, i=''):
     global ok, bad; ok += bool(c); bad += not c; print(('PASS ' if c else 'FAIL ') + n + (f'   [{i}]' if i != '' else ''), flush=True)
 OOB = b'\xff' * 4; asked = []

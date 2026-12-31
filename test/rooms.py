@@ -4,6 +4,7 @@ SPDX-License-Identifier: GPL-3.0-or-later"""
 import http.server, json, os, random, shutil, subprocess, sys, tempfile, threading, time, urllib.request
 from urllib.parse import urlencode
 here = os.path.dirname(os.path.abspath(__file__)); tmp = tempfile.mkdtemp(); ok = bad = 0
+import atexit, shutil; atexit.register(shutil.rmtree, tmp, True)  # each run used to leave its folder (300 MB of screenshots for the app test) in /tmp
 def check(n, c, i=''):
     global ok, bad; ok += bool(c); bad += not c; print(('PASS ' if c else 'FAIL ') + n + (f'   [{i}]' if i != '' else ''), flush=True)
 f = lambda **k: {'fields': {'id': 1, 'username': 'Ann', 'country': 'gb', 'game_name': 'Mario Kart 64', 'core_name': 'Mupen64Plus-Next', 'ip': '81.2.69.142', 'port': 55435, 'has_password': False, 'connectable': True, 'player_count': 1, 'spectator_count': 0, **k}}

@@ -4,6 +4,7 @@ SPDX-License-Identifier: GPL-3.0-or-later"""
 import http.client, json, os, random, re, shutil, socket, subprocess, sys, tempfile, threading, time
 from urllib.parse import urlencode
 here = os.path.dirname(os.path.abspath(__file__)); tmp = tempfile.mkdtemp(); ok = bad = 0
+import atexit, shutil; atexit.register(shutil.rmtree, tmp, True)  # each run used to leave its folder (300 MB of screenshots for the app test) in /tmp
 def check(name, cond, info=''):
     global ok, bad
     ok, bad = ok + bool(cond), bad + (not cond)
